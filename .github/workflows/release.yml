@@ -1,0 +1,42 @@
+name: Build and release Simple
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "app/windows/**"
+      - "app/README.md"
+      - "Microsoft.PowerShell_profile.ps1"
+      - ".github/workflows/release.yml"
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Build Simple desktop app
+        run: dotnet build app/windows/SimpleApp/SimpleApp.csproj --configuration Release --output dist
+
+      - name: Package release ZIP
+        shell: pwsh
+        run: Compress-Archive -Path dist/* -DestinationPath simple-windows.zip -Force
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: simple-app-v1.0.0
+          name: Simple App v1.0.0
+          body: |
+            First Simple desktop app release.
+
+            The Windows app launches the existing Microsoft.PowerShell_profile.ps1
+            engine in Windows PowerShell 5.1. Extract the complete ZIP and run
+            Simple.exe. Keep all included files together.
+          files: simple-windows.zip
+          make_latest: true
