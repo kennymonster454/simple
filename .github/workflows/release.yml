@@ -24,20 +24,25 @@ jobs:
           java-version: "17"
       - name: Use runner Android SDK
         run: |
-          test -d "$ANDROID_HOME/platforms/android-35" || "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "platforms;android-35"
-          test -d "$ANDROID_HOME/build-tools/35.0.0" || "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "build-tools;35.0.0"
+          test -d "$ANDROID_HOME/platforms/android-36" || "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "platforms;android-36"
+          test -d "$ANDROID_HOME/build-tools/36.0.0" || "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "build-tools;36.0.0"
       - name: Set up Gradle
         uses: gradle/gradle-build-action@v3
         with:
-          gradle-version: "8.9"
+          gradle-version: "8.13"
       - name: Configure persistent APK signing key
         env:
           KEYSTORE_BASE64: ${{ secrets.SIMPLE_RELEASE_KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.SIMPLE_RELEASE_STORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.SIMPLE_RELEASE_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.SIMPLE_RELEASE_KEY_PASSWORD }}
         run: |
-          if [ -z "$KEYSTORE_BASE64" ]; then
-            echo "::error::Add SIMPLE_RELEASE_KEYSTORE_BASE64 and the three signing password/alias secrets before publishing update-compatible APKs."
-            exit 1
-          fi
+          for name in KEYSTORE_BASE64 STORE_PASSWORD KEY_ALIAS KEY_PASSWORD; do
+            if [ -z "${!name}" ]; then
+              echo "::error::Missing required Actions secret for persistent APK signing ($name). Configure all four SIMPLE_RELEASE_* secrets before publishing."
+              exit 1
+            fi
+          done
           echo "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/simple-release.jks"
           test -s "$RUNNER_TEMP/simple-release.jks"
       - name: Build signed updateable APK
@@ -53,6 +58,8 @@ jobs:
           mkdir -p release
           cp app/android/app/build/outputs/apk/release/app-release.apk release/Simple-Android-1.0.3.apk
           test -s release/Simple-Android-1.0.3.apk
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose release/Simple-Android-1.0.3.apk
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --print-certs release/Simple-Android-1.0.3.apk
       - name: Publish Android APK
         uses: softprops/action-gh-release@v2
         with:
