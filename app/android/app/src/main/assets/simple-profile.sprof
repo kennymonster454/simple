@@ -3,8 +3,8 @@
   "formatVersion": 1,
   "name": "Simple",
   "sourceVersion": "3.7.0",
-  "profileVersion": "1.0.2",
-  "description": "Native app-readable Simple profile. The Android runtime interprets command patterns, aliases, features, and action definitions. Windows PowerShell remains a separate implementation.",
+  "profileVersion": "1.0.3",
+  "description": "Simple Android-readable profile. Profile version 1.0.3 contains bug fixes; simple update downloads and installs this profile without reinstalling the APK.",
   "aliases": {
     "shwo": "show",
     "sho": "show",
