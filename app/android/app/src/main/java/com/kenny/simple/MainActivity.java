@@ -145,7 +145,7 @@ public class MainActivity extends Activity {
     }
 
     private File resolvePath(String path) {
-        String p=path.trim().replace("\\\\","/");
+        String p=path.trim().replace("\\","/");
         if(p.equals("~")||p.equalsIgnoreCase("simple")||p.equals(".")) return home;
         if(p.matches("(?i)^[a-z]:.*")) { error("Android does not have Windows drive letters. Use the Simple app storage folder."); return null; }
         File f=new File(p); if(!f.isAbsolute()) f=new File(currentDirectory,p);
@@ -346,7 +346,7 @@ public class MainActivity extends Activity {
             try {
                 String raw=httpGet("https://api.github.com/repos/kennymonster454/simple/commits?path=app/android/app/src/main/assets/simple-profile.sprof&per_page=25");
                 JSONArray commits=new JSONArray(raw);ArrayList<String> labels=new ArrayList<>();ArrayList<String> shas=new ArrayList<>();
-                for(int i=0;i<commits.length();i++){JSONObject c=commits.getJSONObject(i);String sha=c.optString("sha");JSONObject cm=c.getJSONObject("commit");String msg=cm.getJSONObject("message").optString("","");if(msg.isEmpty())msg=cm.getString("message").split("\\n")[0];String date=cm.getJSONObject("author").optString("date","");shas.add(sha);labels.add((i+1)+". "+date.substring(0,Math.min(10,date.length()))+" · "+sha.substring(0,7)+" · "+msg.split("\\n")[0]);}
+                for(int i=0;i<commits.length();i++){JSONObject c=commits.getJSONObject(i);String sha=c.optString("sha");JSONObject cm=c.getJSONObject("commit");String msg=cm.optString("message","").split("\\n")[0];String date=cm.getJSONObject("author").optString("date","");shas.add(sha);labels.add((i+1)+". "+date.substring(0,Math.min(10,date.length()))+" · "+sha.substring(0,7)+" · "+msg.split("\\n")[0]);}
                 runOnUiThread(()->{
                     if(labels.isEmpty()){error("No profile history found.");return;}
                     String[] choices=labels.toArray(new String[0]);
