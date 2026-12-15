@@ -39,11 +39,11 @@ jobs:
       - name: Publish Android APK
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: simple-android-v1.0.1
-          name: Simple Android v1.0.1
+          tag_name: simple-android-v1.0.2
+          name: Simple Android v1.0.2
           body: |
             Simple Android app with a native, app-readable Simple Profile
-            (simple-profile.sprof). This is not a PowerShell or Python runtime.
+            (simple-profile.sprof). The Android runtime supports Simple commands, SMP scripts, SPE game creation/playback, local HTML windows, profile updates, and profile timeline restore.
 
             The Windows PowerShell profile remains separate. Android executes
             the cross-platform commands declared in the Simple Profile; Windows
