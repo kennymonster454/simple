@@ -7,6 +7,7 @@ on:
       - main
     paths:
       - "app/windows/**"
+      - "app/android/**"
       - "app/README.md"
       - "Microsoft.PowerShell_profile.ps1"
       - ".github/workflows/release.yml"
@@ -20,24 +21,50 @@ jobs:
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
-
       - name: Build Simple desktop app
         run: dotnet build app/windows/SimpleApp/SimpleApp.csproj --configuration Release --output dist
-
       - name: Package release ZIP
         shell: pwsh
         run: Compress-Archive -Path dist/* -DestinationPath simple-windows.zip -Force
-
-      - name: Publish GitHub Release
+      - name: Publish Windows release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: simple-app-v1.0.0
-          name: Simple App v1.0.0
+          name: Simple Windows App v1.0.0
           body: |
-            First Simple desktop app release.
-
-            The Windows app launches the existing Microsoft.PowerShell_profile.ps1
-            engine in Windows PowerShell 5.1. Extract the complete ZIP and run
-            Simple.exe. Keep all included files together.
+            Windows desktop build of Simple.
           files: simple-windows.zip
+          make_latest: false
+
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+      - name: Set up Gradle
+        uses: gradle/gradle-build-action@v3
+        with:
+          gradle-version: "8.9"
+      - name: Build Android APK
+        working-directory: app/android
+        run: gradle --no-daemon assembleRelease
+      - name: Publish Android APK
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: simple-android-v1.0.0
+          name: Simple Android v1.0.0
+          body: |
+            Simple Android command app.
+
+            This is an Android-native port of the supported Simple commands.
+            Windows PowerShell 5.1 cannot execute natively on Android; commands
+            that require Windows-only PowerShell APIs are not included in this APK.
+          files: app/android/app/build/outputs/apk/release/app-release-unsigned.apk
           make_latest: true
