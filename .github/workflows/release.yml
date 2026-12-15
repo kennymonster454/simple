@@ -24,29 +24,43 @@ jobs:
           java-version: "17"
       - name: Use runner Android SDK
         run: |
-          echo "ANDROID_HOME=$ANDROID_HOME"
           test -d "$ANDROID_HOME/platforms/android-35" || "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "platforms;android-35"
           test -d "$ANDROID_HOME/build-tools/35.0.0" || "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "build-tools;35.0.0"
       - name: Set up Gradle
         uses: gradle/gradle-build-action@v3
         with:
           gradle-version: "8.9"
-      - name: Build installable Android APK
+      - name: Configure persistent APK signing key
+        env:
+          KEYSTORE_BASE64: ${{ secrets.SIMPLE_RELEASE_KEYSTORE_BASE64 }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ]; then
+            echo "::error::Add SIMPLE_RELEASE_KEYSTORE_BASE64 and the three signing password/alias secrets before publishing update-compatible APKs."
+            exit 1
+          fi
+          echo "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/simple-release.jks"
+          test -s "$RUNNER_TEMP/simple-release.jks"
+      - name: Build signed updateable APK
         working-directory: app/android
-        run: gradle --no-daemon assembleDebug
-      - name: Verify APK exists
-        run: test -s app/android/app/build/outputs/apk/debug/app-debug.apk
+        env:
+          SIMPLE_RELEASE_KEYSTORE_FILE: ${{ runner.temp }}/simple-release.jks
+          SIMPLE_RELEASE_STORE_PASSWORD: ${{ secrets.SIMPLE_RELEASE_STORE_PASSWORD }}
+          SIMPLE_RELEASE_KEY_ALIAS: ${{ secrets.SIMPLE_RELEASE_KEY_ALIAS }}
+          SIMPLE_RELEASE_KEY_PASSWORD: ${{ secrets.SIMPLE_RELEASE_KEY_PASSWORD }}
+        run: gradle --no-daemon assembleRelease
+      - name: Name and verify APK
+        run: |
+          mkdir -p release
+          cp app/android/app/build/outputs/apk/release/app-release.apk release/Simple-Android-1.0.3.apk
+          test -s release/Simple-Android-1.0.3.apk
       - name: Publish Android APK
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: simple-android-v1.0.2
-          name: Simple Android v1.0.2
+          tag_name: simple-android-v1.0.3
+          name: Simple Android v1.0.3
           body: |
-            Simple Android app with a native, app-readable Simple Profile
-            (simple-profile.sprof). The Android runtime supports Simple commands, SMP scripts, SPE game creation/playback, local HTML windows, profile updates, and profile timeline restore.
-
-            The Windows PowerShell profile remains separate. Android executes
-            the cross-platform commands declared in the Simple Profile; Windows
-            desktop-only operations are identified as unavailable on Android.
-          files: app/android/app/build/outputs/apk/debug/app-debug.apk
+            Simple Android v1.0.3. The app-readable Simple Profile is version 1.0.3.
+            This APK is signed with the persistent Simple release key so later
+            releases signed with the same key can install as updates and retain app data.
+          files: release/Simple-Android-1.0.3.apk
           make_latest: true
