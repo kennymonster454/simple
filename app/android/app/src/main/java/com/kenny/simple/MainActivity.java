@@ -22,17 +22,18 @@ public class MainActivity extends Activity {
     private LinearLayout output;
     private EditText command;
     private JSONObject profile;
-    private final File home;
+    private File home;
     private boolean offline = false;
     private String vectorIp = "";
     private String currentPath;
     private final ArrayDeque<String> history = new ArrayDeque<>();
-    public MainActivity() { super(); home = new File(getExternalFilesDir(null), "Simple"); }
+    public MainActivity() { super(); }
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
         getWindow().setStatusBarColor(Color.rgb(7,27,18));
         getWindow().setNavigationBarColor(Color.rgb(7,27,18));
+        home = new File(getExternalFilesDir(null), "Simple");
         home.mkdirs(); currentPath = home.getAbsolutePath();
         loadProfile();
         LinearLayout root=new LinearLayout(this); root.setOrientation(1); root.setPadding(18,20,18,14); root.setBackgroundColor(Color.rgb(7,27,18));
