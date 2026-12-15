@@ -1,179 +1,402 @@
 package com.kenny.simple;
 
 import android.app.Activity;
+import android.app.AlertDialog;
+import android.app.Dialog;
 import android.os.Bundle;
 import android.graphics.Color;
 import android.graphics.Typeface;
-import android.view.Gravity;
 import android.view.inputmethod.EditorInfo;
+import android.view.ViewGroup;
 import android.widget.*;
 import android.content.*;
 import android.net.Uri;
-import android.provider.OpenableColumns;
 import android.webkit.WebView;
+import android.webkit.WebSettings;
 import android.webkit.WebViewClient;
+import android.net.wifi.WifiManager;
+import android.os.Build;
 import org.json.*;
 import java.io.*;
+import java.net.*;
 import java.text.DateFormat;
 import java.util.*;
 import java.util.regex.*;
 
 public class MainActivity extends Activity {
+    private static final int PICK_HTML = 41;
+    private static final int PICK_TEXT = 42;
     private LinearLayout output;
     private EditText command;
     private JSONObject profile;
-    private File home;
+    private File home, profileFile, currentDirectory;
     private boolean offline = false;
     private String vectorIp = "";
-    private String currentPath;
-    private final ArrayDeque<String> history = new ArrayDeque<>();
-    public MainActivity() { super(); }
+    private Dialog webDialog;
+    private WebView webView;
+    private final ArrayDeque<String> scriptStack = new ArrayDeque<>();
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
         getWindow().setStatusBarColor(Color.rgb(7,27,18));
         getWindow().setNavigationBarColor(Color.rgb(7,27,18));
-        home = new File(getExternalFilesDir(null), "Simple");
-        home.mkdirs(); currentPath = home.getAbsolutePath();
+        File ext=getExternalFilesDir(null);
+        home=new File(ext==null?getFilesDir():ext,"Simple");
+        if(!home.exists()) home.mkdirs();
+        currentDirectory=home;
+        profileFile=new File(getFilesDir(),"simple-profile.sprof");
         loadProfile();
-        LinearLayout root=new LinearLayout(this); root.setOrientation(1); root.setPadding(18,20,18,14); root.setBackgroundColor(Color.rgb(7,27,18));
+        buildUi();
+        line("Simple Android runtime " + profile.optString("profileVersion","1.0") + " loaded.");
+        line("Profile source: Simple " + profile.optString("sourceVersion","unknown"));
+        line("Type: simple help");
+    }
+
+    private void buildUi() {
+        LinearLayout root=new LinearLayout(this); root.setOrientation(1); root.setPadding(18,18,18,14); root.setBackgroundColor(Color.rgb(7,27,18));
         TextView title=new TextView(this); title.setText("SIMPLE"); title.setTextColor(Color.rgb(134,239,172)); title.setTextSize(28); title.setTypeface(Typeface.DEFAULT,Typeface.BOLD); root.addView(title);
         TextView sub=new TextView(this); sub.setText("Simple command center · profile-driven Android runtime"); sub.setTextColor(Color.LTGRAY); sub.setTextSize(12); root.addView(sub);
         ScrollView scroll=new ScrollView(this); output=new LinearLayout(this); output.setOrientation(1); output.setPadding(12,12,12,12); output.setBackgroundColor(Color.rgb(16,43,29)); scroll.addView(output);
-        LinearLayout.LayoutParams sp=new LinearLayout.LayoutParams(-1,0,1); sp.topMargin=16; sp.bottomMargin=12; root.addView(scroll,sp);
+        LinearLayout.LayoutParams sp=new LinearLayout.LayoutParams(-1,0,1); sp.topMargin=14; sp.bottomMargin=10; root.addView(scroll,sp);
         command=new EditText(this); command.setSingleLine(true); command.setTextColor(Color.WHITE); command.setHintTextColor(Color.GRAY); command.setHint("Type a Simple command..."); command.setImeOptions(EditorInfo.IME_ACTION_SEND); root.addView(command,new LinearLayout.LayoutParams(-1,-2));
         Button run=new Button(this); run.setText("RUN COMMAND"); root.addView(run); run.setOnClickListener(v->runCommand());
         command.setOnEditorActionListener((v,a,e)->{runCommand();return true;});
         setContentView(root);
-        line("Simple Android runtime loaded profile " + profile.optString("sourceVersion","unknown") + ".");
-        line("Profile format: " + profile.optString("format") + " v" + profile.optInt("formatVersion"));
-        line("Type: simple help");
     }
+
     private void loadProfile() {
         try {
-            File f=new File(getFilesDir(),"simple-profile.sprof");
-            if(!f.exists()) { InputStream in=getAssets().open("simple-profile.sprof"); FileOutputStream out=new FileOutputStream(f); byte[] b=new byte[8192]; int n; while((n=in.read(b))>0)out.write(b,0,n);out.close();in.close(); }
-            byte[] data=new byte[(int)f.length()]; FileInputStream in=new FileInputStream(f); int p=0,n; while((n=in.read(data,p,data.length-p))>0)p+=n;in.close();
-            profile=new JSONObject(new String(data,"UTF-8"));
-            if(!"SIMPLE_PROFILE".equals(profile.optString("format"))) throw new Exception("Wrong profile format");
-        } catch(Exception e) { profile=new JSONObject(); lineSafe("Profile load error: "+e.getMessage()); }
-    }
-    private void lineSafe(String s) { if(output!=null) line(s); }
-    private void line(String s) { TextView t=new TextView(this); t.setText(s); t.setTextColor(Color.rgb(225,245,230)); t.setTextSize(14); t.setPadding(0,4,0,4); output.addView(t); }
-    private void runCommand() {
-        String raw=command.getText().toString().trim(); if(raw.isEmpty())return; command.setText(""); line("> "+raw);
-        String s=raw.replaceFirst("(?i)^simple\\s*","").trim();
-        if(s.isEmpty()) { showHelp(); return; }
-        if(s.toLowerCase(Locale.ROOT).startsWith("run ")) { runScript(s.substring(4).trim()); return; }
-        s=correctSpelling(s);
-        try {
-            JSONArray rules=profile.getJSONArray("commands");
-            for(int i=0;i<rules.length();i++) {
-                JSONObject rule=rules.getJSONObject(i); Matcher m=Pattern.compile(rule.getString("pattern"),Pattern.CASE_INSENSITIVE).matcher(s);
-                if(m.matches()) { String action=rule.getString("action"); if(!supportsAndroid(rule)) { line("This profile feature is Windows-only: "+rule.optString("id")); return; } execute(action,m); return; }
+            if(!profileFile.exists()) {
+                InputStream in=getAssets().open("simple-profile.sprof");
+                FileOutputStream out=new FileOutputStream(profileFile);
+                byte[] b=new byte[8192]; int n;
+                while((n=in.read(b))>0) out.write(b,0,n);
+                out.close(); in.close();
             }
-            line("Unknown Simple command: "+s); line("Type simple help to see commands in this profile.");
-        } catch(Exception e) { line("Simple error: "+e.getMessage()); }
+            profile=readProfile(new String(readBytes(profileFile),"UTF-8"));
+        } catch(Exception e) {
+            profile=new JSONObject();
+            line("Could not load Simple Profile: "+e.getMessage());
+        }
     }
-    private boolean supportsAndroid(JSONObject rule) { JSONArray a=rule.optJSONArray("platforms"); if(a==null)return false; for(int i=0;i<a.length();i++)if("android".equals(a.optString(i)))return true; return false; }
+
+    private byte[] readBytes(File f) throws Exception {
+        ByteArrayOutputStream b=new ByteArrayOutputStream(); FileInputStream in=new FileInputStream(f);
+        byte[] buf=new byte[8192]; int n; while((n=in.read(buf))>0)b.write(buf,0,n); in.close(); return b.toByteArray();
+    }
+    private JSONObject readProfile(String json) throws Exception {
+        JSONObject p=new JSONObject(json);
+        if(!"SIMPLE_PROFILE".equals(p.optString("format")) || p.optJSONArray("commands")==null) throw new Exception("Invalid Simple Profile format.");
+        return p;
+    }
+    private void saveProfile(JSONObject p) throws Exception {
+        File backupDir=new File(home,"Backups"); backupDir.mkdirs();
+        if(profileFile.exists()) copyFile(profileFile,new File(backupDir,"simple-profile-"+System.currentTimeMillis()+".sprof"));
+        File temp=new File(getFilesDir(),"simple-profile.tmp");
+        writeText(temp,p.toString(2));
+        JSONObject verify=readProfile(new String(readBytes(temp),"UTF-8"));
+        if(verify.getJSONArray("commands").length()==0) throw new Exception("Profile has no commands.");
+        if(!profileFile.delete() && profileFile.exists()) throw new Exception("Could not replace installed profile.");
+        if(!temp.renameTo(profileFile)) { copyFile(temp,profileFile); temp.delete(); }
+        profile=p;
+    }
+    private void copyFile(File src,File dst) throws Exception {
+        FileInputStream in=new FileInputStream(src); FileOutputStream out=new FileOutputStream(dst);
+        byte[] b=new byte[8192]; int n; while((n=in.read(b))>0)out.write(b,0,n); out.close(); in.close();
+    }
+    private void writeText(File f,String s) throws Exception {
+        FileOutputStream o=new FileOutputStream(f); o.write(s.getBytes("UTF-8")); o.flush(); o.close();
+    }
+
+    private void line(String s) {
+        if(output==null)return;
+        TextView t=new TextView(this); t.setText(s); t.setTextColor(Color.rgb(225,245,230)); t.setTextSize(14); t.setPadding(0,4,0,4); output.addView(t);
+    }
+    private void error(String s) { line("Simple: "+s); }
+    private String clean(String s) { return s==null?"":s.trim().replaceFirst("(?i)^simple\\s*","").trim(); }
+
     private String correctSpelling(String s) {
         try {
-            JSONObject aliases=profile.getJSONObject("aliases"); String[] w=s.split("\\s+",3);
+            JSONObject aliases=profile.getJSONObject("aliases");
+            String[] w=s.split("\\s+",3);
             if(w.length>0 && !w[0].equalsIgnoreCase("say") && aliases.has(w[0].toLowerCase(Locale.ROOT))) w[0]=aliases.getString(w[0].toLowerCase(Locale.ROOT));
             if(w.length>1 && Arrays.asList("show","open","go","create").contains(w[0].toLowerCase(Locale.ROOT)) && aliases.has(w[1].toLowerCase(Locale.ROOT))) w[1]=aliases.getString(w[1].toLowerCase(Locale.ROOT));
+            if(w.length>2 && ((w[0].equalsIgnoreCase("show")&&w[1].equalsIgnoreCase("my"))||(w[0].equalsIgnoreCase("create")&&w[1].equalsIgnoreCase("a"))) && aliases.has(w[2].toLowerCase(Locale.ROOT))) w[2]=aliases.getString(w[2].toLowerCase(Locale.ROOT));
             return String.join(" ",w);
         } catch(Exception e) { return s; }
     }
-    private void execute(String a, Matcher m) throws Exception {
+
+    private void runCommand() {
+        String raw=command.getText().toString().trim(); if(raw.isEmpty())return;
+        command.setText(""); line("> "+raw); executeLine(raw);
+    }
+    private void executeLine(String raw) {
+        String s=correctSpelling(clean(raw));
+        if(s.isEmpty()) { showHelp(); return; }
+        try {
+            JSONArray rules=profile.getJSONArray("commands");
+            for(int i=0;i<rules.length();i++) {
+                JSONObject rule=rules.getJSONObject(i);
+                Matcher m=Pattern.compile(rule.getString("pattern"),Pattern.CASE_INSENSITIVE).matcher(s);
+                if(m.matches()) { execute(rule.getString("action"),m); return; }
+            }
+            error("Unknown command: "+s+" (type simple help)");
+        } catch(Exception e) { error(e.getMessage()==null?e.toString():e.getMessage()); }
+    }
+
+    private File resolvePath(String path) {
+        String p=path.trim().replace("\\\\","/");
+        if(p.equals("~")||p.equalsIgnoreCase("simple")||p.equals(".")) return home;
+        if(p.matches("(?i)^[a-z]:.*")) { error("Android does not have Windows drive letters. Use the Simple app storage folder."); return null; }
+        File f=new File(p); if(!f.isAbsolute()) f=new File(currentDirectory,p);
+        return f;
+    }
+    private void execute(String a,Matcher m) throws Exception {
         switch(a) {
             case "help": showHelp(); break;
-            case "print": line(m.group(1)); break;
+            case "version": line("Simple Android "+profile.optString("profileVersion","1.0")+" (PowerShell source "+profile.optString("sourceVersion","unknown")+")"); break;
+            case "print": line(m.groupCount()>0?m.group(1):""); break;
             case "time": line(DateFormat.getDateTimeInstance().format(new Date())); break;
             case "clear": output.removeAllViews(); break;
-            case "offline": offline=true; line("SIMPLE is now OFFLINE. Local commands remain available; updates are disabled."); break;
+            case "offline": offline=true; line("SIMPLE is now OFFLINE. Local commands still work; updates are disabled."); break;
             case "online": offline=false; line("SIMPLE is now ONLINE."); break;
-            case "list-files": case "list-folders": listFiles(a.equals("list-folders"),home); break;
-            case "list-drives": line("Android app storage: "+home.getAbsolutePath()); line("Android does not use Windows drive letters."); break;
-            case "list-files-path": case "list-folders-path": listFiles(a.equals("list-folders-path"),resolvePath(m.group(1))); break;
+            case "list-files": listFiles(false,home); break;
+            case "list-folders": listFiles(true,home); break;
+            case "list-drives": line("Android storage (app-scoped): "+home.getAbsolutePath()); line("Android has no Windows drive letters."); break;
+            case "list-files-path": case "list-folders-path": {
+                File f=resolvePath(m.group(1)); if(f!=null)listFiles(a.equals("list-folders-path"),f); break;
+            }
             case "create-folder": createFolder(m.group(1),m.groupCount()>1?m.group(2):null); break;
             case "find-file": findFile(m.group(1),m.group(2)); break;
             case "open-text": readText(m.group(1)); break;
             case "open-path": openPath(m.group(1)); break;
-            case "go-to": File f=resolvePath(m.group(1)); if(f!=null&&f.isDirectory()){currentPath=f.getAbsolutePath();line("Current folder: "+currentPath);}else line("Folder not found."); break;
-            case "running-programs": line("Android manages app processes; a complete process list is not available to this app."); break;
-            case "computer-info": line("Android "+android.os.Build.VERSION.RELEASE+" (API "+android.os.Build.VERSION.SDK_INT+")"); line("Device: "+android.os.Build.MANUFACTURER+" "+android.os.Build.MODEL); break;
-            case "wifi": line("Wi-Fi details are restricted by Android permissions and device policy."); break;
-            case "calculator": Intent calc=new Intent(Intent.ACTION_MAIN); calc.addCategory(Intent.CATEGORY_APP_CALCULATOR); try{startActivity(calc);}catch(Exception e){line("No calculator app is available.");} break;
-            case "vector-ip": vectorIp=m.group(1); line("Vector IP for this session: "+vectorIp); break;
-            case "run-file": runScript(m.group(1)); break;
-            case "update": line(offline?"SIMPLE is OFFLINE. Type simple online before updating.":"Profile updater is not configured in this build yet."); break;
-            default: line("Feature is declared in the Simple Profile but not yet available in this Android runtime: "+a);
+            case "go-to": {
+                File f=resolvePath(m.group(1)); if(f!=null&&f.isDirectory()){currentDirectory=f;line("Current folder: "+f.getAbsolutePath());}else error("Folder not found."); break;
+            }
+            case "running-programs": line("Simple app process: PID "+android.os.Process.myPid()); line("Android restricts visibility of other apps' processes."); break;
+            case "computer-info": line("Android "+Build.VERSION.RELEASE+" (API "+Build.VERSION.SDK_INT+")"); line("Device: "+Build.MANUFACTURER+" "+Build.MODEL); line("App storage: "+home.getAbsolutePath()); break;
+            case "wifi": showWifi(); break;
+            case "notepad": error("Notepad is a Windows desktop app. Use a text editor installed on Android to edit files."); break;
+            case "calculator": {
+                Intent i=new Intent(Intent.ACTION_MAIN); i.addCategory(Intent.CATEGORY_APP_CALCULATOR);
+                try{startActivity(i);}catch(Exception e){error("No calculator app is installed.");} break;
+            }
+            case "vector-ip": vectorIp=m.group(1).trim(); getPreferences(0).edit().putString("vector_ip",vectorIp).apply(); line("Vector IP: "+vectorIp); break;
+            case "open-window": openWindow(m.group(1)); break;
+            case "run-file": runFile(m.group(1)); break;
+            case "make-game": makeGame(m.group(1),m.group(2)); break;
+            case "update": {
+                if(offline){error("SIMPLE is OFFLINE. Type simple online before updating.");break;}
+                final String port=m.groupCount()>0?m.group(1):null;
+                updateProfile(()->{line("Simple profile update complete.");if(port!=null)startLocalWindow(port);});
+                break;
+            }
+            case "update-timeline": if(offline)error("SIMPLE is OFFLINE.");else loadTimeline(); break;
+            case "localhost": localhost(m.group(1),m.group(2)); break;
+            default: error("This action is not implemented by the Android runtime: "+a);
         }
     }
-    private File resolvePath(String path) {
-        String p=path.trim().replace("\\", "/");
-        if(p.equals("~")||p.equalsIgnoreCase("simple"))return home;
-        File f=new File(p); if(!f.isAbsolute())f=new File(currentPath,p);
-        return f;
-    }
+
     private void listFiles(boolean folders,File dir) {
-        if(dir==null||!dir.isDirectory()){line("Folder unavailable: "+(dir==null?"":dir.getAbsolutePath()));return;}
+        if(dir==null||!dir.isDirectory()){error("Folder unavailable.");return;}
         File[] fs=dir.listFiles(); if(fs==null||fs.length==0){line("No items found.");return;}
         Arrays.sort(fs,Comparator.comparing(File::getName,String.CASE_INSENSITIVE_ORDER));
-        for(File f:fs)if(!folders||f.isDirectory())line((f.isDirectory()?"[Folder] ":"[File] ")+f.getName());
+        for(File f:fs) if(!folders||f.isDirectory()) line((f.isDirectory()?"[Folder] ":"[File] ")+f.getName());
     }
     private void createFolder(String name,String where) {
-        String n=name.trim().replaceAll("^['\\\"]|['\\\"]$","");
-        if(n.isEmpty()||n.contains("/")||n.contains("\\\\")||n.equals("..")){line("Invalid folder name.");return;}
-        File parent=where==null?new File(currentPath):resolvePath(where);
-        if(parent==null||!parent.isDirectory()){line("Location unavailable.");return;}
-        File f=new File(parent,n); if(f.exists()){line("Already exists: "+f.getAbsolutePath());return;}
+        String n=name.trim().replaceAll("^['\"]|['\"]$","");
+        if(n.isEmpty()||n.matches(".*[\\\\/:*?\"<>|].*")||n.equals("..")){error("Invalid folder name.");return;}
+        File parent=where==null?currentDirectory:resolvePath(where);
+        if(parent==null||!parent.isDirectory()){error("Location unavailable.");return;}
+        File f=new File(parent,n);
+        if(f.exists()){line("Already exists: "+f.getAbsolutePath());return;}
         line(f.mkdirs()?"Created: "+f.getAbsolutePath():"Could not create folder.");
     }
     private void findFile(String name,String where) {
-        File root=resolvePath(where); if(root==null||!root.isDirectory()){line("Location unavailable.");return;}
-        findRecursive(root,name.trim(),0);
+        File root=resolvePath(where); if(root==null||!root.isDirectory()){error("Location unavailable.");return;}
+        int count=findRecursive(root,name.trim(),0,100); if(count==0)line("No matching file found.");
     }
-    private void findRecursive(File d,String name,int depth) {
-        if(depth>12)return; File[] fs=d.listFiles(); if(fs==null)return;
-        for(File f:fs){if(f.isFile()&&f.getName().equalsIgnoreCase(name))line(f.getAbsolutePath());if(f.isDirectory())findRecursive(f,name,depth+1);}
+    private int findRecursive(File dir,String name,int depth,int max) {
+        if(depth>12||max<=0)return 0; File[] fs=dir.listFiles(); if(fs==null)return 0; int found=0;
+        for(File f:fs) { if(f.isFile()&&f.getName().equalsIgnoreCase(name)){line(f.getAbsolutePath());found++;if(found>=max)return found;}
+            else if(f.isDirectory())found+=findRecursive(f,name,depth+1,max-found);
+            if(found>=max)return found;
+        } return found;
     }
     private void readText(String path) {
-        File f=resolvePath(path); if(f==null||!f.isFile()||!f.getName().toLowerCase(Locale.ROOT).endsWith(".txt")){line("SIMPLE viewer opens existing .txt files only.");return;}
-        try{BufferedReader r=new BufferedReader(new InputStreamReader(new FileInputStream(f),"UTF-8"));String x;line("--- "+f.getName()+" ---");while((x=r.readLine())!=null)line(x);r.close();line("--- End of file ---");}catch(Exception e){line("Could not read file: "+e.getMessage());}
+        File f=resolvePath(path); if(f==null||!f.isFile()||!f.getName().toLowerCase(Locale.ROOT).endsWith(".txt")){error("Simple viewer opens existing .txt files in Simple app storage.");return;}
+        try{BufferedReader r=new BufferedReader(new InputStreamReader(new FileInputStream(f),"UTF-8"));String x;line("--- "+f.getName()+" ---");boolean any=false;while((x=r.readLine())!=null){line(x);any=true;}if(!any)line("(This file is empty.)");r.close();line("--- End of file ---");}catch(Exception e){error("Could not read text file: "+e.getMessage());}
     }
     private void openPath(String path) {
-        File f=resolvePath(path); if(f!=null&&f.isDirectory()){currentPath=f.getAbsolutePath();line("Current folder: "+currentPath);listFiles(false,f);}else if(f!=null&&f.isFile()){line("File: "+f.getAbsolutePath());}else line("Not found: "+path);
+        File f=resolvePath(path); if(f==null)return;
+        if(f.isDirectory()){currentDirectory=f;line("Current folder: "+f.getAbsolutePath());listFiles(false,f);}
+        else if(f.isFile()){line("File: "+f.getAbsolutePath());if(f.getName().toLowerCase(Locale.ROOT).endsWith(".txt"))readText(path);else if(f.getName().toLowerCase(Locale.ROOT).matches(".*\\.html?"))openWindow(f.getAbsolutePath());}
+        else error("Not found: "+path);
     }
-    private void runScript(String path) {
-        File f=resolvePath(path.replaceAll("^['\\\"]|['\\\"]$",""));
-        if(f==null||!f.isFile()){line("Script file not found: "+path);return;}
+    private void runFile(String path) {
+        File f=resolvePath(path.replaceAll("^['\"]|['\"]$",""));
+        if(f==null||!f.isFile()){error("File not found: "+path);return;}
         String ext=f.getName().toLowerCase(Locale.ROOT);
         try {
             if(ext.endsWith(".smp")) {
+                if(scriptStack.contains(f.getCanonicalPath())){error("SMP script recursion detected.");return;}
+                scriptStack.push(f.getCanonicalPath());
                 BufferedReader r=new BufferedReader(new InputStreamReader(new FileInputStream(f),"UTF-8"));String x;int count=0;
-                while((x=r.readLine())!=null&&count++<500){String t=x.trim();if(!t.isEmpty()&&!t.startsWith("#")){line("> "+t);command.setText(t);runCommandFromScript(t);}}
-                r.close();
-            } else if(ext.endsWith(".spe")) { line("SPE files are JSON game packages. Android game playback will be added in a later runtime update."); }
-            else line("Simple runs .smp scripts and .spe games.");
-        } catch(Exception e){line("Could not run file: "+e.getMessage());}
+                while((x=r.readLine())!=null&&count++<500){String t=x.trim();if(!t.isEmpty()&&!t.startsWith("#")){line("> "+t);executeLine(t);}}
+                r.close();scriptStack.pop();
+            } else if(ext.endsWith(".spe")) runSpe(f);
+            else error("Simple runs .smp scripts and .spe games.");
+        } catch(Exception e){if(!scriptStack.isEmpty())scriptStack.pop();error("Could not run file: "+e.getMessage());}
     }
-    private void runCommandFromScript(String s) {
-        String prior=command.getText().toString(); command.setText(s); String raw=s; String cleaned=raw.replaceFirst("(?i)^simple\\s*","").trim();
-        try { JSONArray rules=profile.getJSONArray("commands"); for(int i=0;i<rules.length();i++){JSONObject rule=rules.getJSONObject(i);Matcher m=Pattern.compile(rule.getString("pattern"),Pattern.CASE_INSENSITIVE).matcher(cleaned);if(m.matches()){if(supportsAndroid(rule))execute(rule.getString("action"),m);else line("Windows-only profile feature: "+rule.optString("id"));command.setText(prior);return;}} line("Unknown command in SMP: "+s); }catch(Exception e){line("SMP error: "+e.getMessage());} command.setText(prior);
+
+    private void runSpe(File f) throws Exception {
+        JSONObject game=new JSONObject(new String(readBytes(f),"UTF-8"));
+        if(!"SPE".equals(game.optString("format"))||game.optString("html").trim().isEmpty())throw new Exception("Invalid SPE game file.");
+        showHtml(game.optString("html"),game.optString("title","SPE Game"),true);
     }
+    private void makeGame(String requestedMode,String description) {
+        String d=description.trim(), lower=d.toLowerCase(Locale.ROOT), mode="2D";
+        if((requestedMode!=null&&requestedMode.equalsIgnoreCase("2.5d"))||lower.matches("(?s).*(2\\.5d|3d-looking|almost fully 3d).*"))mode="2.5D";
+        String title="SPE Adventure";
+        if(lower.matches("(?s).*(cat|kitten).*"))title="Cat Adventure";
+        else if(lower.contains("robot"))title="Robot Adventure";
+        else if(lower.matches("(?s).*(space|spaceship|planet|astronaut).*"))title="Space Adventure";
+        else if(lower.matches("(?s).*(haunted|ghost).*"))title="Haunted Adventure";
+        else if(lower.matches("(?s).*(dinosaur|dino).*"))title="Dinosaur Adventure";
+        else if(lower.matches("(?s).*(forest|woods).*"))title="Forest Adventure";
+        try {
+            String html=gameHtml(title,mode);
+            JSONObject game=new JSONObject();game.put("format","SPE");game.put("formatVersion",1);game.put("title",title);game.put("mode",mode);game.put("description",d);game.put("html",html);
+            String safe=title.replaceAll("[\\\\/:*?\"<>|]","");
+            File target=new File(home,safe+".spe");int n=2;while(target.exists())target=new File(home,safe+"-"+(n++)+".spe");
+            writeText(target,game.toString(2));
+            line("SPE game created!");line("Title: "+title);line("Mode: "+mode);line("File: "+target.getAbsolutePath());line("Run it with: simple run \""+target.getName()+"\"");
+        }catch(Exception e){error("Could not create SPE game: "+e.getMessage());}
+    }
+    private String gameHtml(String title,String mode) {
+        String t=title.replace("&","&amp;").replace("<","&lt;").replace(">","&gt;");
+        return "<!doctype html><html><head><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no'><title>"+t+"</title><style>"+
+        "html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#101827;color:white;font-family:Arial}canvas{display:block;width:100%;height:100%}#hud{position:fixed;top:10px;left:10px;padding:10px 14px;background:#101827dd;border:1px solid #ffffff55;border-radius:10px}#help{position:fixed;bottom:10px;left:50%;transform:translateX(-50%);padding:8px 12px;background:#101827dd;border-radius:8px;white-space:nowrap}#pad{position:fixed;bottom:52px;left:14px;display:grid;grid-template-columns:48px 48px 48px;grid-template-rows:48px 48px;gap:5px}#pad button{border:1px solid #ffffff66;border-radius:10px;background:#183b2bdd;color:white;font-size:20px;touch-action:none}#win{display:none;position:fixed;inset:0;align-items:center;justify-content:center;background:#07101dcc;font-size:34px;font-weight:bold}</style></head><body><canvas id='game'></canvas><div id='hud'><b>"+t+"</b><div>"+mode+" game</div><div id='score'>Stars: 0/8</div></div><div id='help'>Use arrows / WASD or touch controls · Collect 8 stars</div><div id='pad'><span></span><button data-k='w'>↑</button><span></span><button data-k='a'>←</button><button data-k='s'>↓</button><button data-k='d'>→</button></div><div id='win'>YOU WIN!</div><script>"+
+        "const c=document.getElementById('game'),g=c.getContext('2d');let w,h,keys={},score=0,won=false,p={x:100,y:100},stars=[];function size(){w=c.width=innerWidth;h=c.height=innerHeight}addEventListener('resize',size);size();function reset(){score=0;won=false;p.x=w/2;p.y=h/2;stars=[];for(let i=0;i<8;i++)stars.push({x:30+Math.random()*Math.max(1,w-60),y:60+Math.random()*Math.max(1,h-100),got:false})}addEventListener('keydown',e=>{keys[e.key.toLowerCase()]=true;if(e.key.startsWith('Arrow'))e.preventDefault()});addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);document.querySelectorAll('[data-k]').forEach(b=>{let k=b.dataset.k;b.addEventListener('pointerdown',e=>{e.preventDefault();keys[k]=true});['pointerup','pointercancel','pointerleave'].forEach(n=>b.addEventListener(n,()=>keys[k]=false))});function dot(x,y,r,col){g.beginPath();g.arc(x,y,r,0,Math.PI*2);g.fillStyle=col;g.fill()}function frame(){g.fillStyle='"+(mode.equals("2.5D")?"#24434d":"#183b2b")+"';g.fillRect(0,0,w,h);g.strokeStyle='#ffffff18';for(let x=0;x<w;x+=50){g.beginPath();g.moveTo(x,0);g.lineTo(x,h);g.stroke()}for(let y=0;y<h;y+=50){g.beginPath();g.moveTo(0,y);g.lineTo(w,y);g.stroke()}if(!won){let dx=(keys.d||keys.arrowright?1:0)-(keys.a||keys.arrowleft?1:0),dy=(keys.s||keys.arrowdown?1:0)-(keys.w||keys.arrowup?1:0),m=Math.hypot(dx,dy)||1;p.x=Math.max(12,Math.min(w-12,p.x+dx/m*3));p.y=Math.max(12,Math.min(h-12,p.y+dy/m*3));stars.forEach(s=>{if(!s.got&&Math.hypot(s.x-p.x,s.y-p.y)<20){s.got=true;score++;document.getElementById('score').textContent='Stars: '+score+'/8';if(score===8){won=true;document.getElementById('win').style.display='flex'}}})}stars.forEach(s=>{if(!s.got)dot(s.x,s.y,8,'#ffe58a')});dot(p.x,p.y+4,14,'#0008');dot(p.x,p.y,12,'#54d9e8');dot(p.x,p.y-3,5,'#e5fbff');requestAnimationFrame(frame)}reset();requestAnimationFrame(frame);</script></body></html>";
+    }
+
+    private void openWindow(String target) {
+        String p=target.trim().replaceAll("^['\"]|['\"]$","");
+        if(p.matches("(?i)^https?://.*")) {
+            try { URL u=new URL(p); if(!u.getHost().equals("localhost")&&!u.getHost().equals("127.0.0.1")){error("Simple only opens local files or localhost URLs.");return;} showUrl(p,"Simple Local Window"); }
+            catch(Exception e){error("Invalid local URL.");}
+            return;
+        }
+        File f=resolvePath(p);if(f==null||!f.isFile()){error("HTML file not found: "+p);return;}
+        String ext=f.getName().toLowerCase(Locale.ROOT);if(!ext.endsWith(".html")&&!ext.endsWith(".htm")){error("Please select an .html or .htm file.");return;}
+        try{showUrl(Uri.fromFile(f).toString(),f.getName());}catch(Exception e){error("Could not open HTML: "+e.getMessage());}
+    }
+    private void showUrl(String url,String title) { showHtml(null,title,false); if(webView!=null)webView.loadUrl(url); }
+    private void showHtml(String html,String title,boolean game) {
+        LinearLayout box=new LinearLayout(this);box.setOrientation(1);
+        TextView bar=new TextView(this);bar.setText(title+(game?" · SPE":" · Local window"));bar.setTextColor(Color.WHITE);bar.setBackgroundColor(Color.rgb(7,27,18));bar.setPadding(14,10,14,10);box.addView(bar);
+        webView=new WebView(this);WebSettings settings=webView.getSettings();settings.setJavaScriptEnabled(true);settings.setDomStorageEnabled(true);webView.setWebViewClient(new WebViewClient());box.addView(webView,new LinearLayout.LayoutParams(-1,0,1));
+        webDialog=new Dialog(this);webDialog.setContentView(box);webDialog.setTitle(title);webDialog.getWindow();webDialog.show();webDialog.getWindow().setLayout(ViewGroup.LayoutParams.MATCH_PARENT,ViewGroup.LayoutParams.MATCH_PARENT);
+        if(html!=null)webView.loadDataWithBaseURL("https://simple.local/",html,"text/html","UTF-8",null);
+    }
+    private void startLocalWindow(String port) {
+        String html="<!doctype html><html><meta name='viewport' content='width=device-width,initial-scale=1'><body style='margin:0;background:#071b12;color:#eaffef;font:17px Arial'><header style='padding:30px;background:linear-gradient(135deg,#087a3d,#16a34a)'><h1>SIMPLE</h1>Your local Simple command center</header><main style='padding:24px'><h2>Welcome</h2><p>This local page is displayed inside the Simple Android app. No TCP server or internet is used.</p><p>Local window label: "+port+"</p><h2>Commands</h2><p>simple print · simple show my files · simple make a game where...</p></main></body></html>";
+        showHtml(html,"Simple Localhost "+port,false);
+    }
+    private void localhost(String action,String port) {
+        if(action.equalsIgnoreCase("start")) {
+            new AlertDialog.Builder(this).setTitle("Simple Localhost")
+                .setMessage("Choose how to open the local window. This matches the Windows profile: it opens a local HTML window, not a network server.")
+                .setPositiveButton("Default Simple page",(d,w)->startLocalWindow(port))
+                .setNeutralButton("Choose HTML file",(d,w)->{Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT);i.setType("text/html");i.addCategory(Intent.CATEGORY_OPENABLE);startActivityForResult(i,PICK_HTML);})
+                .setNegativeButton("Cancel",null).show();
+        } else if(action.equalsIgnoreCase("stop")) {
+            if(webDialog!=null&&webDialog.isShowing()){webDialog.dismiss();webDialog=null;webView=null;line("Simple local window closed.");}else line("No Simple local window is open.");
+        } else line("Simple localhost is a local HTML window, not a TCP server. Open windows are shown inside this app.");
+    }
+
+    private void showWifi() {
+        try { WifiManager wm=(WifiManager)getApplicationContext().getSystemService(WIFI_SERVICE);line("Wi-Fi: "+(wm!=null&&wm.isWifiEnabled()?"enabled":"disabled or unavailable"));line("Android may restrict network details without additional permissions."); }
+        catch(Exception e){error("Wi-Fi status unavailable on this Android version.");}
+    }
+
+    private void updateProfile(Runnable done) {
+        line("Checking for Simple profile updates...");
+        new Thread(()->{
+            try {
+                String url="https://raw.githubusercontent.com/kennymonster454/simple/main/app/android/app/src/main/assets/simple-profile.sprof";
+                JSONObject latest=readProfile(httpGet(url));
+                runOnUiThread(()->{try{
+                    String installed=profile.optString("profileVersion","0"), incoming=latest.optString("profileVersion","0");
+                    if(installed.equals(incoming)&&latest.toString().equals(profile.toString()))line("Simple profile is already up to date ("+installed+").");
+                    else {saveProfile(latest);line("Simple profile updated: "+installed+" → "+incoming);}
+                    if(done!=null)done.run();
+                }catch(Exception e){error("Could not install profile update: "+e.getMessage());}});
+            }catch(Exception e){runOnUiThread(()->error("Update failed. Your installed profile was kept. "+e.getMessage()));}
+        }).start();
+    }
+    private String httpGet(String address) throws Exception {
+        HttpURLConnection c=(HttpURLConnection)new URL(address).openConnection();c.setConnectTimeout(12000);c.setReadTimeout(20000);c.setRequestProperty("User-Agent","Simple-Android");c.setRequestProperty("Accept","application/json");
+        int code=c.getResponseCode();InputStream in=code>=200&&code<300?c.getInputStream():c.getErrorStream();if(code<200||code>=300)throw new Exception("HTTP "+code);
+        ByteArrayOutputStream b=new ByteArrayOutputStream();byte[] buf=new byte[8192];int n;while((n=in.read(buf))>0)b.write(buf,0,n);in.close();c.disconnect();return new String(b.toByteArray(),"UTF-8");
+    }
+    private void loadTimeline() {
+        line("Loading Simple app-profile timeline...");
+        new Thread(()->{
+            try {
+                String raw=httpGet("https://api.github.com/repos/kennymonster454/simple/commits?path=app/android/app/src/main/assets/simple-profile.sprof&per_page=25");
+                JSONArray commits=new JSONArray(raw);ArrayList<String> labels=new ArrayList<>();ArrayList<String> shas=new ArrayList<>();
+                for(int i=0;i<commits.length();i++){JSONObject c=commits.getJSONObject(i);String sha=c.optString("sha");JSONObject cm=c.getJSONObject("commit");String msg=cm.getJSONObject("message").optString("","");if(msg.isEmpty())msg=cm.getString("message").split("\\n")[0];String date=cm.getJSONObject("author").optString("date","");shas.add(sha);labels.add((i+1)+". "+date.substring(0,Math.min(10,date.length()))+" · "+sha.substring(0,7)+" · "+msg.split("\\n")[0]);}
+                runOnUiThread(()->{
+                    if(labels.isEmpty()){error("No profile history found.");return;}
+                    String[] choices=labels.toArray(new String[0]);
+                    new AlertDialog.Builder(this).setTitle("Simple Profile Timeline").setItems(choices,(d,which)->restoreTimeline(shas.get(which))).setNegativeButton("Cancel",null).show();
+                });
+            }catch(Exception e){runOnUiThread(()->error("Timeline failed: "+e.getMessage()));}
+        }).start();
+    }
+    private void restoreTimeline(String sha) {
+        line("Downloading selected Simple profile version...");
+        new Thread(()->{
+            try {
+                JSONObject old=readProfile(httpGet("https://raw.githubusercontent.com/kennymonster454/simple/"+sha+"/app/android/app/src/main/assets/simple-profile.sprof"));
+                runOnUiThread(()->{try{String v=old.optString("profileVersion","unknown");saveProfile(old);line("Restored Simple profile version "+v+". A backup of the previous profile was saved.");}catch(Exception e){error("Restore failed: "+e.getMessage());}});
+            }catch(Exception e){runOnUiThread(()->error("Could not restore profile: "+e.getMessage()));}
+        }).start();
+    }
+
+    @Override protected void onActivityResult(int requestCode,int resultCode,Intent data) {
+        super.onActivityResult(requestCode,resultCode,data);
+        if(resultCode!=RESULT_OK||data==null||data.getData()==null)return;
+        Uri uri=data.getData();
+        if(requestCode==PICK_HTML) {
+            try{getContentResolver().takePersistableUriPermission(uri,Intent.FLAG_GRANT_READ_URI_PERMISSION);}catch(Exception ignored){}
+            LinearLayout box=new LinearLayout(this);box.setOrientation(1);TextView bar=new TextView(this);bar.setText("Simple Localhost · selected HTML");bar.setTextColor(Color.WHITE);bar.setPadding(12,8,12,8);bar.setBackgroundColor(Color.rgb(7,27,18));box.addView(bar);
+            WebView w=new WebView(this);w.getSettings().setJavaScriptEnabled(true);w.setWebViewClient(new WebViewClient());box.addView(w,new LinearLayout.LayoutParams(-1,0,1));
+            webView=w;webDialog=new Dialog(this);webDialog.setContentView(box);webDialog.show();webDialog.getWindow().setLayout(-1,-1);w.loadUrl(uri.toString());
+        } else if(requestCode==PICK_TEXT) {
+            try{BufferedReader r=new BufferedReader(new InputStreamReader(getContentResolver().openInputStream(uri),"UTF-8"));String x;while((x=r.readLine())!=null)line(x);r.close();}catch(Exception e){error("Could not read selected text file.");}
+        }
+    }
+
     private void showHelp() {
-        line("SIMPLE commands (loaded from simple-profile.sprof):");
+        line("SIMPLE COMMANDS · ANDROID");
         line("simple print <text>  |  simple say <text>  |  simple what time is it");
+        line("simple clear screen  |  simple offline  |  simple online");
         line("simple show my files  |  simple show my folders  |  simple show my drives");
         line("simple show files in <folder>  |  simple show folders in <folder>");
         line("simple create a folder called <name> [in <folder>]");
         line("simple find a file called <name> in <folder>");
         line("simple open in simple <file.txt>  |  simple open <folder>");
-        line("simple go to <folder>  |  simple run <file.smp>");
+        line("simple go to <folder>  |  simple run <file.smp or file.spe>");
+        line("simple make a game where <description>");
+        line("simple make a 2.5d game where <description>");
+        line("simple open window <HTML file>  |  simple localhost start/stop/status <port>");
+        line("simple vector ip <address>  |  simple open calculator");
         line("simple show my computer info  |  simple show wifi status");
-        line("simple offline  |  simple online  |  simple update");
-        line("Android storage root: "+home.getAbsolutePath());
-        line("Windows-only features remain in the Windows PowerShell profile.");
+        line("simple update  |  simple update localhost <port>  |  simple update timeline");
+        line("simple show simple version");
+        line("Files are stored in: "+home.getAbsolutePath());
+        line("Android limitations: no Windows drive letters, PowerShell, Notepad, CIM, or full process list.");
     }
 }
