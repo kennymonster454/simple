@@ -3,8 +3,8 @@
   "formatVersion": 1,
   "name": "Simple",
   "sourceVersion": "3.7.0",
-  "profileVersion": "1.0.3",
-  "description": "Simple Android-readable profile. Profile version 1.0.3 contains bug fixes; simple update downloads and installs this profile without reinstalling the APK.",
+  "profileVersion": "1.0.4",
+  "description": "Simple Android-readable profile. Profile version 1.0.4 adds the Timeline 100 command as a shortcut to the existing profile timeline; simple update installs this profile without reinstalling the APK.",
   "aliases": {
     "shwo": "show",
     "sho": "show",
@@ -26,6 +26,16 @@
     "comands": "commands"
   },
   "commands": [
+    {
+      "id": "timeline-100",
+      "pattern": "^(simple )?timeline 100$",
+      "action": "update-timeline",
+      "platforms": [
+        "android",
+        "windows"
+      ],
+      "requiresInternet": true
+    },
     {
       "id": "help",
       "pattern": "^(help|show commands)$",
@@ -383,6 +393,14 @@
       ],
       "android": "platform-equivalent",
       "description": "Windows launches Notepad and Calculator; Android opens available native equivalents where supported."
+    },
+    {
+      "id": "timeline-100-shortcut",
+      "platforms": [
+        "android",
+        "windows"
+      ],
+      "description": "Recognizes 'timeline 100' and opens the existing Simple profile timeline using the current timeline action."
     }
   ],
   "platformNotes": {
