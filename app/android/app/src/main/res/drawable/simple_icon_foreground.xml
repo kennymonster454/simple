@@ -4,10 +4,39 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <path
-        android:fillColor="#86EFAC"
-        android:pathData="M54,15 C32.5,15 20,27 20,42 C20,56 31,62 49,67 L61,70 C70,72 75,76 75,83 C75,91 67,96 54,96 C41,96 31,91 24,82 L14,92 C23,104 38,109 55,109 C77,109 91,98 91,81 C91,66 80,58 62,53 L50,50 C40,47 36,44 36,39 C36,32 43,28 54,28 C65,28 73,32 79,39 L89,28 C80,19 68,15 54,15 Z" />
-    <path
-        android:fillColor="#FFFFFF"
-        android:pathData="M35,45 L73,45 L73,55 L35,55 Z" />
+
+    <!-- SimpCode's antenna and colorful side fins -->
+    <path android:fillColor="#FFD54F" android:pathData="M51,16 L51,27 L57,27 L57,16 Z" />
+    <path android:fillColor="#FFCA28" android:pathData="M45,13 A9,9 0,1 1,63 13 A9,9 0,1 1,45 13" />
+    <path android:fillColor="#FF6B6B" android:pathData="M19,47 L29,39 L32,65 L21,69 Z" />
+    <path android:fillColor="#4DD0E1" android:pathData="M89,47 L79,39 L76,65 L87,69 Z" />
+
+    <!-- Main mascot head -->
+    <path android:fillColor="#00C9A7"
+        android:pathData="M28,31 C28,23 34,19 42,19 L66,19 C74,19 80,23 80,31 L80,63 C80,72 73,78 64,78 L44,78 C35,78 28,72 28,63 Z" />
+    <path android:fillColor="#172554"
+        android:pathData="M34,35 C34,30 38,27 43,27 L65,27 C70,27 74,30 74,35 L74,58 C74,64 69,69 63,69 L45,69 C39,69 34,64 34,58 Z" />
+
+    <!-- Eyes and cheerful expression -->
+    <path android:fillColor="#FFFFFF" android:pathData="M41,42 A5,6 0,1 1,51 42 A5,6 0,1 1,41 42" />
+    <path android:fillColor="#FFFFFF" android:pathData="M57,42 A5,6 0,1 1,67 42 A5,6 0,1 1,57 42" />
+    <path android:fillColor="#67E8F9" android:pathData="M43,43 A2,3 0,1 1,47 43 A2,3 0,1 1,43 43" />
+    <path android:fillColor="#67E8F9" android:pathData="M59,43 A2,3 0,1 1,63 43 A2,3 0,1 1,59 43" />
+    <path android:fillColor="#FFFFFF"
+        android:pathData="M43,55 C47,62 61,62 65,55 C66,53 69,55 68,58 C62,69 46,69 40,58 C39,55 42,53 43,55 Z" />
+
+    <!-- Small body, with a colorful code badge -->
+    <path android:fillColor="#7C4DFF"
+        android:pathData="M38,77 C38,73 42,71 46,71 L62,71 C66,71 70,73 70,77 L74,91 C75,95 72,98 68,98 L40,98 C36,98 33,95 34,91 Z" />
+    <path android:fillColor="#FFCA28"
+        android:pathData="M47,79 L42,84 L47,89 L50,86 L47,84 L50,81 Z" />
+    <path android:fillColor="#FFFFFF"
+        android:pathData="M61,79 L66,84 L61,89 L58,86 L61,84 L58,81 Z" />
+    <path android:fillColor="#FF8A65" android:pathData="M53,90 L57,78 L60,79 L56,91 Z" />
+
+    <!-- Tiny colorful pixel sparks -->
+    <path android:fillColor="#FFCA28" android:pathData="M15,25 L21,25 L21,31 L15,31 Z" />
+    <path android:fillColor="#FF6B6B" android:pathData="M85,23 L91,23 L91,29 L85,29 Z" />
+    <path android:fillColor="#4DD0E1" android:pathData="M15,79 L21,79 L21,85 L15,85 Z" />
+    <path android:fillColor="#A78BFA" android:pathData="M87,79 L93,79 L93,85 L87,85 Z" />
 </vector>
