@@ -1,0 +1,390 @@
+{
+  "format": "SIMPLE_PROFILE",
+  "formatVersion": 1,
+  "name": "Simple",
+  "sourceVersion": "3.7.0",
+  "description": "App-readable conversion of the Simple command profile. Rules are interpreted by the Android Simple runtime; platform-specific Windows actions are retained as capability declarations.",
+  "aliases": {
+    "shwo": "show",
+    "sho": "show",
+    "opn": "open",
+    "opne": "open",
+    "flies": "files",
+    "fiels": "files",
+    "drivs": "drives",
+    "foldrs": "folders",
+    "folers": "folders",
+    "progams": "programs",
+    "calclator": "calculator",
+    "calculater": "calculator",
+    "notpad": "notepad",
+    "creat": "create",
+    "foler": "folder",
+    "tim": "time",
+    "comand": "command",
+    "comands": "commands"
+  },
+  "commands": [
+    {
+      "id": "help",
+      "pattern": "^(help|show commands)$",
+      "action": "help",
+      "platforms": [
+        "android",
+        "windows"
+      ]
+    },
+    {
+      "id": "print",
+      "pattern": "^print\\s+(.+)$",
+      "action": "print",
+      "platforms": [
+        "android",
+        "windows"
+      ]
+    },
+    {
+      "id": "say",
+      "pattern": "^say\\s+(.*)$",
+      "action": "print",
+      "platforms": [
+        "android",
+        "windows"
+      ]
+    },
+    {
+      "id": "time",
+      "pattern": "^(what time is it|show the time)$",
+      "action": "time",
+      "platforms": [
+        "android",
+        "windows"
+      ]
+    },
+    {
+      "id": "clear",
+      "pattern": "^clear screen$",
+      "action": "clear",
+      "platforms": [
+        "android",
+        "windows"
+      ]
+    },
+    {
+      "id": "offline",
+      "pattern": "^offline$",
+      "action": "offline",
+      "platforms": [
+        "android",
+        "windows"
+      ]
+    },
+    {
+      "id": "online",
+      "pattern": "^online$",
+      "action": "online",
+      "platforms": [
+        "android",
+        "windows"
+      ]
+    },
+    {
+      "id": "list-files",
+      "pattern": "^(show my files|show files)$",
+      "action": "list-files",
+      "platforms": [
+        "android",
+        "windows"
+      ]
+    },
+    {
+      "id": "list-folders",
+      "pattern": "^(show my folders|show folders)$",
+      "action": "list-folders",
+      "platforms": [
+        "android",
+        "windows"
+      ]
+    },
+    {
+      "id": "list-drives",
+      "pattern": "^(show my drives|show drives)$",
+      "action": "list-drives",
+      "platforms": [
+        "android",
+        "windows"
+      ]
+    },
+    {
+      "id": "list-files-drive",
+      "pattern": "^show files in (.+)$",
+      "action": "list-files-path",
+      "platforms": [
+        "android",
+        "windows"
+      ]
+    },
+    {
+      "id": "list-folders-drive",
+      "pattern": "^show folders in (.+)$",
+      "action": "list-folders-path",
+      "platforms": [
+        "android",
+        "windows"
+      ]
+    },
+    {
+      "id": "create-folder",
+      "pattern": "^create a folder called (.+?)(?: in (.+))?$",
+      "action": "create-folder",
+      "platforms": [
+        "android",
+        "windows"
+      ]
+    },
+    {
+      "id": "find-file",
+      "pattern": "^find a file called (.+?) in (.+)$",
+      "action": "find-file",
+      "platforms": [
+        "android",
+        "windows"
+      ]
+    },
+    {
+      "id": "open-text",
+      "pattern": "^open in simple (.+)$",
+      "action": "open-text",
+      "platforms": [
+        "android",
+        "windows"
+      ]
+    },
+    {
+      "id": "open-drive",
+      "pattern": "^open (.+)$",
+      "action": "open-path",
+      "platforms": [
+        "android",
+        "windows"
+      ]
+    },
+    {
+      "id": "go-to",
+      "pattern": "^go to (.+)$",
+      "action": "go-to",
+      "platforms": [
+        "android",
+        "windows"
+      ]
+    },
+    {
+      "id": "running-programs",
+      "pattern": "^(show running programs|show my programs)$",
+      "action": "running-programs",
+      "platforms": [
+        "android",
+        "windows"
+      ]
+    },
+    {
+      "id": "computer-info",
+      "pattern": "^show my computer info$",
+      "action": "computer-info",
+      "platforms": [
+        "android",
+        "windows"
+      ]
+    },
+    {
+      "id": "wifi",
+      "pattern": "^show wifi status$",
+      "action": "wifi",
+      "platforms": [
+        "android",
+        "windows"
+      ]
+    },
+    {
+      "id": "notepad",
+      "pattern": "^open notepad$",
+      "action": "notepad",
+      "platforms": [
+        "windows"
+      ],
+      "android": "not-available"
+    },
+    {
+      "id": "calculator",
+      "pattern": "^open calculator$",
+      "action": "calculator",
+      "platforms": [
+        "android",
+        "windows"
+      ]
+    },
+    {
+      "id": "vector-ip",
+      "pattern": "^vector ip (.+)$",
+      "action": "vector-ip",
+      "platforms": [
+        "android",
+        "windows"
+      ]
+    },
+    {
+      "id": "open-window",
+      "pattern": "^open window (.+)$",
+      "action": "open-window",
+      "platforms": [
+        "windows"
+      ],
+      "android": "not-available"
+    },
+    {
+      "id": "run-file",
+      "pattern": "^run (.+)$",
+      "action": "run-file",
+      "platforms": [
+        "android",
+        "windows"
+      ],
+      "extensions": [
+        ".smp",
+        ".spe"
+      ]
+    },
+    {
+      "id": "make-game",
+      "pattern": "^make (?:me )?(?:a )?(?:(2\\.5d|2d)\\s+)?game(?:\\s+where)?\\s+(.+)$",
+      "action": "make-game",
+      "platforms": [
+        "windows"
+      ],
+      "android": "not-available"
+    },
+    {
+      "id": "update",
+      "pattern": "^update$",
+      "action": "update",
+      "platforms": [
+        "android",
+        "windows"
+      ],
+      "requiresInternet": true
+    },
+    {
+      "id": "update-timeline",
+      "pattern": "^update timeline$",
+      "action": "update-timeline",
+      "platforms": [
+        "windows"
+      ],
+      "android": "not-available"
+    },
+    {
+      "id": "update-localhost",
+      "pattern": "^update localhost (\\d+)$",
+      "action": "update-localhost",
+      "platforms": [
+        "windows"
+      ],
+      "android": "not-available"
+    },
+    {
+      "id": "localhost",
+      "pattern": "^localhost (start|stop|status) (\\d+)$",
+      "action": "localhost",
+      "platforms": [
+        "windows"
+      ],
+      "android": "not-available"
+    }
+  ],
+  "features": [
+    {
+      "id": "spelling-correction",
+      "platforms": [
+        "android",
+        "windows"
+      ],
+      "description": "Correct command words only, never paths, names or say-text."
+    },
+    {
+      "id": "smp-runner",
+      "platforms": [
+        "android",
+        "windows"
+      ],
+      "description": "Runs each non-empty, non-comment line as a Simple command."
+    },
+    {
+      "id": "spe-runner",
+      "platforms": [
+        "windows"
+      ],
+      "android": "not-available",
+      "description": "Loads SPE JSON and launches its HTML game."
+    },
+    {
+      "id": "spe-creator",
+      "platforms": [
+        "windows"
+      ],
+      "android": "not-available",
+      "description": "Creates a 2D or 2.5D SPE game from a plain-English description."
+    },
+    {
+      "id": "profile-updater",
+      "platforms": [
+        "android",
+        "windows"
+      ],
+      "description": "Checks the Simple profile version and downloads a validated profile update."
+    },
+    {
+      "id": "version-timeline",
+      "platforms": [
+        "windows"
+      ],
+      "android": "not-available",
+      "description": "Lists profile commits and restores a selected historical PowerShell profile with a backup."
+    },
+    {
+      "id": "localhost-window",
+      "platforms": [
+        "windows"
+      ],
+      "android": "not-available",
+      "description": "Opens selected or default local HTML in a desktop WebBrowser window; this is not a TCP server."
+    },
+    {
+      "id": "vector-ip",
+      "platforms": [
+        "android",
+        "windows"
+      ],
+      "description": "Stores a Vector IP address in the current session."
+    },
+    {
+      "id": "windows-system-info",
+      "platforms": [
+        "windows"
+      ],
+      "android": "not-available",
+      "description": "Uses CIM, network adapter and process APIs."
+    },
+    {
+      "id": "windows-desktop-apps",
+      "platforms": [
+        "windows"
+      ],
+      "android": "not-available",
+      "description": "Launches Notepad and Windows Calculator."
+    }
+  ],
+  "platformNotes": {
+    "android": "Android uses app-scoped storage. Drive letters, PowerShell, Windows Forms, CIM, netsh and Windows desktop processes do not exist on Android and are not silently emulated.",
+    "windows": "Microsoft.PowerShell_profile.ps1 remains the Windows implementation."
+  }
+}
