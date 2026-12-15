@@ -1,0 +1,46 @@
+name: Build Simple Google Play bundle
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "app/android/**"
+      - ".github/workflows/play-bundle.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Install Android 16 SDK
+        run: |
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "platforms;android-36" "build-tools;36.0.0"
+      - name: Set up Gradle
+        uses: gradle/gradle-build-action@v3
+        with:
+          gradle-version: "8.13"
+      - name: Build Play Store app bundle
+        working-directory: app/android
+        run: gradle --no-daemon bundleRelease
+      - name: Verify app bundle
+        run: |
+          test -s app/android/app/build/outputs/bundle/release/app-release.aab
+          mkdir -p play-output
+          cp app/android/app/build/outputs/bundle/release/app-release.aab play-output/Simple-Play-Testing-1.0.3.aab
+      - name: Upload app bundle for testing
+        uses: actions/upload-artifact@v4
+        with:
+          name: Simple-Play-Testing-1.0.3
+          path: play-output/Simple-Play-Testing-1.0.3.aab
+          if-no-files-found: error
+          retention-days: 14
