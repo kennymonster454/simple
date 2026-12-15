@@ -111,7 +111,7 @@ public class MainActivity extends Activity {
         }
     }
     private File resolvePath(String path) {
-        String p=path.trim().replace("\" , "/");
+        String p=path.trim().replace("\\", "/");
         if(p.equals("~")||p.equalsIgnoreCase("simple"))return home;
         File f=new File(p); if(!f.isAbsolute())f=new File(currentPath,p);
         return f;
