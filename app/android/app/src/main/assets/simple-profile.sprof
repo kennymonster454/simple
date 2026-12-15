@@ -162,6 +162,15 @@
       ]
     },
     {
+      "id": "open-window",
+      "pattern": "^open window (.+)$",
+      "action": "open-window",
+      "platforms": [
+        "android",
+        "windows"
+      ]
+    },
+    {
       "id": "open-drive",
       "pattern": "^open (.+)$",
       "action": "open-path",
@@ -228,15 +237,6 @@
       "id": "vector-ip",
       "pattern": "^vector ip (.+)$",
       "action": "vector-ip",
-      "platforms": [
-        "android",
-        "windows"
-      ]
-    },
-    {
-      "id": "open-window",
-      "pattern": "^open window (.+)$",
-      "action": "open-window",
       "platforms": [
         "android",
         "windows"
