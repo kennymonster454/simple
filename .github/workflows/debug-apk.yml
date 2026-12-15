@@ -9,7 +9,7 @@ on:
       - ".github/workflows/debug-apk.yml"
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   android:
@@ -44,3 +44,14 @@ jobs:
           path: apk-output/Simple-Android-1.0.3-debug.apk
           if-no-files-found: error
           retention-days: 30
+      - name: Publish APK to GitHub Releases
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: simple-android-v1.0.3
+          name: Simple Android v1.0.3
+          body: |
+            Simple Android v1.0.3 installable APK.
+            This is a debug-signed build for testing. Update installation over
+            a previous APK requires the same persistent signing key.
+          files: apk-output/Simple-Android-1.0.3-debug.apk
+          make_latest: true
