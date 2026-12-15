@@ -3,7 +3,8 @@
   "formatVersion": 1,
   "name": "Simple",
   "sourceVersion": "3.7.0",
-  "description": "App-readable conversion of the Simple command profile. Rules are interpreted by the Android Simple runtime; platform-specific Windows actions are retained as capability declarations.",
+  "profileVersion": "1.0.2",
+  "description": "Native app-readable Simple profile. The Android runtime interprets command patterns, aliases, features, and action definitions. Windows PowerShell remains a separate implementation.",
   "aliases": {
     "shwo": "show",
     "sho": "show",
@@ -237,9 +238,9 @@
       "pattern": "^open window (.+)$",
       "action": "open-window",
       "platforms": [
+        "android",
         "windows"
-      ],
-      "android": "not-available"
+      ]
     },
     {
       "id": "run-file",
@@ -259,13 +260,13 @@
       "pattern": "^make (?:me )?(?:a )?(?:(2\\.5d|2d)\\s+)?game(?:\\s+where)?\\s+(.+)$",
       "action": "make-game",
       "platforms": [
+        "android",
         "windows"
-      ],
-      "android": "not-available"
+      ]
     },
     {
       "id": "update",
-      "pattern": "^update$",
+      "pattern": "^update(?:\\s+localhost\\s+(\\d+))?$",
       "action": "update",
       "platforms": [
         "android",
@@ -278,27 +279,28 @@
       "pattern": "^update timeline$",
       "action": "update-timeline",
       "platforms": [
+        "android",
         "windows"
       ],
-      "android": "not-available"
-    },
-    {
-      "id": "update-localhost",
-      "pattern": "^update localhost (\\d+)$",
-      "action": "update-localhost",
-      "platforms": [
-        "windows"
-      ],
-      "android": "not-available"
+      "requiresInternet": true
     },
     {
       "id": "localhost",
       "pattern": "^localhost (start|stop|status) (\\d+)$",
       "action": "localhost",
       "platforms": [
+        "android",
         "windows"
-      ],
-      "android": "not-available"
+      ]
+    },
+    {
+      "id": "version",
+      "pattern": "^(show simple version|simple version)$",
+      "action": "version",
+      "platforms": [
+        "android",
+        "windows"
+      ]
     }
   ],
   "features": [
@@ -308,7 +310,7 @@
         "android",
         "windows"
       ],
-      "description": "Correct command words only, never paths, names or say-text."
+      "description": "Corrects command words only; never rewrites paths, names, or say text."
     },
     {
       "id": "smp-runner",
@@ -316,23 +318,23 @@
         "android",
         "windows"
       ],
-      "description": "Runs each non-empty, non-comment line as a Simple command."
+      "description": "Runs non-empty, non-comment lines as Simple commands."
     },
     {
       "id": "spe-runner",
       "platforms": [
+        "android",
         "windows"
       ],
-      "android": "not-available",
-      "description": "Loads SPE JSON and launches its HTML game."
+      "description": "Validates SPE JSON and renders embedded HTML in the in-app WebView."
     },
     {
       "id": "spe-creator",
       "platforms": [
+        "android",
         "windows"
       ],
-      "android": "not-available",
-      "description": "Creates a 2D or 2.5D SPE game from a plain-English description."
+      "description": "Creates playable 2D or 2.5D SPE games from a plain-English description, with touch and keyboard controls."
     },
     {
       "id": "profile-updater",
@@ -340,23 +342,23 @@
         "android",
         "windows"
       ],
-      "description": "Checks the Simple profile version and downloads a validated profile update."
+      "description": "Downloads, validates, backs up, and installs a newer app-readable Simple Profile."
     },
     {
       "id": "version-timeline",
       "platforms": [
+        "android",
         "windows"
       ],
-      "android": "not-available",
-      "description": "Lists profile commits and restores a selected historical PowerShell profile with a backup."
+      "description": "Lists prior app-readable profile commits and restores a selected version after making a backup."
     },
     {
       "id": "localhost-window",
       "platforms": [
+        "android",
         "windows"
       ],
-      "android": "not-available",
-      "description": "Opens selected or default local HTML in a desktop WebBrowser window; this is not a TCP server."
+      "description": "Opens a local HTML page in an app window. This is a local WebView, not a TCP server."
     },
     {
       "id": "vector-ip",
@@ -371,20 +373,20 @@
       "platforms": [
         "windows"
       ],
-      "android": "not-available",
-      "description": "Uses CIM, network adapter and process APIs."
+      "android": "platform-equivalent",
+      "description": "Android reports device and OS information using Android APIs."
     },
     {
       "id": "windows-desktop-apps",
       "platforms": [
         "windows"
       ],
-      "android": "not-available",
-      "description": "Launches Notepad and Windows Calculator."
+      "android": "platform-equivalent",
+      "description": "Windows launches Notepad and Calculator; Android opens available native equivalents where supported."
     }
   ],
   "platformNotes": {
-    "android": "Android uses app-scoped storage. Drive letters, PowerShell, Windows Forms, CIM, netsh and Windows desktop processes do not exist on Android and are not silently emulated.",
+    "android": "Android has no Windows drive letters, PowerShell, WinForms, CIM, netsh, or desktop process list. Files are handled in app-scoped Simple storage; local HTML and SPE games run in WebView. Android's scoped-storage restrictions are respected.",
     "windows": "Microsoft.PowerShell_profile.ps1 remains the Windows implementation."
   }
 }
