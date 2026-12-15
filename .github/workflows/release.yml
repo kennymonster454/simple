@@ -3,39 +3,15 @@ name: Build and release Simple
 on:
   workflow_dispatch:
   push:
-    branches:
-      - main
+    branches: [main]
     paths:
-      - "app/windows/**"
       - "app/android/**"
-      - "app/README.md"
-      - "Microsoft.PowerShell_profile.ps1"
       - ".github/workflows/release.yml"
 
 permissions:
   contents: write
 
 jobs:
-  windows:
-    runs-on: windows-latest
-    steps:
-      - name: Check out repository
-        uses: actions/checkout@v4
-      - name: Build Simple desktop app
-        run: dotnet build app/windows/SimpleApp/SimpleApp.csproj --configuration Release --output dist
-      - name: Package release ZIP
-        shell: pwsh
-        run: Compress-Archive -Path dist/* -DestinationPath simple-windows.zip -Force
-      - name: Publish Windows release
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: simple-app-v1.0.0
-          name: Simple Windows App v1.0.0
-          body: |
-            Windows desktop build of Simple.
-          files: simple-windows.zip
-          make_latest: false
-
   android:
     runs-on: ubuntu-latest
     steps:
@@ -48,23 +24,29 @@ jobs:
           java-version: "17"
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
+        with:
+          packages: "platform-tools,platforms;android-35,build-tools;35.0.0"
+          accept-android-sdk-licenses: true
       - name: Set up Gradle
         uses: gradle/gradle-build-action@v3
         with:
           gradle-version: "8.9"
-      - name: Build Android APK
+      - name: Build installable Android APK
         working-directory: app/android
-        run: gradle --no-daemon assembleRelease
+        run: gradle --no-daemon assembleDebug
+      - name: Verify APK exists
+        run: test -s app/android/app/build/outputs/apk/debug/app-debug.apk
       - name: Publish Android APK
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: simple-android-v1.0.0
-          name: Simple Android v1.0.0
+          tag_name: simple-android-v1.0.1
+          name: Simple Android v1.0.1
           body: |
-            Simple Android command app.
+            Simple Android app with a native, app-readable Simple Profile
+            (simple-profile.sprof). This is not a PowerShell or Python runtime.
 
-            This is an Android-native port of the supported Simple commands.
-            Windows PowerShell 5.1 cannot execute natively on Android; commands
-            that require Windows-only PowerShell APIs are not included in this APK.
-          files: app/android/app/build/outputs/apk/release/app-release-unsigned.apk
+            The Windows PowerShell profile remains separate. Android executes
+            the cross-platform commands declared in the Simple Profile; Windows
+            desktop-only operations are identified as unavailable on Android.
+          files: app/android/app/build/outputs/apk/debug/app-debug.apk
           make_latest: true
