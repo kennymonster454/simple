@@ -70,11 +70,13 @@ public class SimpleMcpService extends Service {
                 server = new ServerSocket();
                 server.setReuseAddress(true);
                 server.bind(new InetSocketAddress(InetAddress.getByName("127.0.0.1"), PORT));
+                getSharedPreferences("simple_mcp", MODE_PRIVATE).edit().putBoolean("running", true).apply();
                 while (running) {
                     Socket socket = server.accept();
                     new Thread(() -> handle(socket), "Simple-MCP-client").start();
                 }
             } catch (Exception e) {
+                getSharedPreferences("simple_mcp", MODE_PRIVATE).edit().putBoolean("running", false).apply();
                 if (running) stopSelf();
             } finally { running = false; }
         }, "Simple-MCP-server");
@@ -172,6 +174,16 @@ public class SimpleMcpService extends Service {
                 .put("description", "Run the registered Simple action '" + action + "' using its profile command.")
                 .put("inputSchema", input));
         }
+        JSONArray features = profile.optJSONArray("features");
+        if (features != null) for (int i = 0; i < features.length(); i++) {
+            JSONObject feature = features.getJSONObject(i);
+            JSONArray platforms = feature.optJSONArray("platforms");
+            if (platforms != null && !contains(platforms, "android")) continue;
+            String id = feature.optString("id", "feature-" + i).replaceAll("[^A-Za-z0-9_-]", "_");
+            tools.put(new JSONObject().put("name", "simple_feature_" + id)
+                .put("description", "Simple profile feature: " + feature.optString("description", id))
+                .put("inputSchema", new JSONObject().put("type", "object").put("properties", new JSONObject())));
+        }
         return tools;
     }
 
@@ -179,6 +191,19 @@ public class SimpleMcpService extends Service {
         String name = params.optString("name", "");
         JSONObject args = params.optJSONObject("arguments");
         if (args == null) args = new JSONObject();
+        if (name.startsWith("simple_feature_")) {
+            String featureId = name.substring("simple_feature_".length());
+            JSONArray features = profile.optJSONArray("features");
+            if (features != null) for (int i = 0; i < features.length(); i++) {
+                JSONObject feature = features.getJSONObject(i);
+                if (featureId.equals(feature.optString("id"))) {
+                    return new JSONObject().put("content", new JSONArray().put(new JSONObject()
+                        .put("type", "text").put("text", feature.optString("description", featureId))))
+                        .put("isError", false);
+                }
+            }
+            return toolError("Unknown Simple profile feature.");
+        }
         String command = args.optString("command", "").trim();
         if (command.isEmpty()) return toolError("Missing command.");
         if (command.length() > 4096) return toolError("Command is too long.");
