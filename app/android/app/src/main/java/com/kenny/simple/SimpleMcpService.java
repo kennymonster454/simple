@@ -133,6 +133,10 @@ public class SimpleMcpService extends Service {
     }
 
     private JSONObject process(JSONObject req) throws Exception {
+        try {
+            File installed = new File(getFilesDir(), "simple-profile.sprof");
+            if (installed.isFile()) profile = new JSONObject(readText(installed));
+        } catch (Exception ignored) {}
         Object id = req.opt("id");
         String method = req.optString("method", "");
         JSONObject result = new JSONObject();
