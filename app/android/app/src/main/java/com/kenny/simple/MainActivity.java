@@ -92,14 +92,48 @@ public class MainActivity extends Activity {
 
     private void loadProfile() {
         try {
+            InputStream asset=getAssets().open("simple-profile.sprof");
+            ByteArrayOutputStream bundledBytes=new ByteArrayOutputStream();
+            byte[] buffer=new byte[8192]; int count;
+            while((count=asset.read(buffer))>0) bundledBytes.write(buffer,0,count);
+            asset.close();
+            JSONObject bundled=readProfile(bundledBytes.toString("UTF-8"));
             if(!profileFile.exists()) {
-                InputStream in=getAssets().open("simple-profile.sprof");
-                FileOutputStream out=new FileOutputStream(profileFile);
-                byte[] b=new byte[8192]; int n;
-                while((n=in.read(b))>0) out.write(b,0,n);
-                out.close(); in.close();
+                writeText(profileFile,bundled.toString(2));
+                profile=bundled;
+                return;
             }
-            profile=readProfile(new String(readBytes(profileFile),"UTF-8"));
+            JSONObject installed=readProfile(new String(readBytes(profileFile),"UTF-8"));
+            boolean needsMigration=!installed.optString("profileVersion","").equals(bundled.optString("profileVersion",""));
+            JSONArray defaults=bundled.optJSONArray("commands");
+            JSONArray existing=installed.optJSONArray("commands");
+            if(defaults!=null) for(int i=0;i<defaults.length();i++) {
+                String id=defaults.getJSONObject(i).optString("id");
+                boolean found=false;
+                if(existing!=null) for(int j=0;j<existing.length();j++) if(id.equals(existing.getJSONObject(j).optString("id"))) { found=true; break; }
+                if(!found) needsMigration=true;
+            }
+            if(needsMigration) {
+                JSONObject merged=new JSONObject(bundled.toString());
+                JSONObject aliases=new JSONObject();
+                JSONObject defaultAliases=bundled.optJSONObject("aliases");
+                JSONObject userAliases=installed.optJSONObject("aliases");
+                if(defaultAliases!=null) { java.util.Iterator<String> it=defaultAliases.keys(); while(it.hasNext()){String k=it.next();aliases.put(k,defaultAliases.get(k));} }
+                if(userAliases!=null) { java.util.Iterator<String> it=userAliases.keys(); while(it.hasNext()){String k=it.next();aliases.put(k,userAliases.get(k));} }
+                merged.put("aliases",aliases);
+                JSONArray mergedCommands=new JSONArray();
+                java.util.HashSet<String> commandIds=new java.util.HashSet<>();
+                if(defaults!=null) for(int i=0;i<defaults.length();i++){JSONObject item=defaults.getJSONObject(i);mergedCommands.put(item);commandIds.add(item.optString("id"));}
+                if(existing!=null) for(int i=0;i<existing.length();i++){JSONObject item=existing.getJSONObject(i);if(!commandIds.contains(item.optString("id")))mergedCommands.put(item);}
+                merged.put("commands",mergedCommands);
+                JSONArray mergedFeatures=new JSONArray();
+                java.util.HashSet<String> featureIds=new java.util.HashSet<>();
+                JSONArray defaultFeatures=bundled.optJSONArray("features"), userFeatures=installed.optJSONArray("features");
+                if(defaultFeatures!=null) for(int i=0;i<defaultFeatures.length();i++){JSONObject item=defaultFeatures.getJSONObject(i);mergedFeatures.put(item);featureIds.add(item.optString("id"));}
+                if(userFeatures!=null) for(int i=0;i<userFeatures.length();i++){JSONObject item=userFeatures.getJSONObject(i);if(!featureIds.contains(item.optString("id")))mergedFeatures.put(item);}
+                merged.put("features",mergedFeatures);
+                saveProfile(merged);
+            } else profile=installed;
         } catch(Exception e) {
             profile=new JSONObject();
             line("Could not load Simple Profile: "+e.getMessage());
