@@ -37,8 +37,9 @@ public class MainActivity extends Activity {
     private final ArrayDeque<String> scriptStack = new ArrayDeque<>();
     private BroadcastReceiver mcpCommandReceiver;
 
-    @Override protected void onStart() {
-        super.onStart();
+
+    @Override public void onCreate(Bundle state) {
+        super.onCreate(state);
         mcpCommandReceiver = new BroadcastReceiver() {
             @Override public void onReceive(Context context, Intent intent) {
                 String requested = intent.getStringExtra(SimpleMcpService.EXTRA_COMMAND);
@@ -48,20 +49,10 @@ public class MainActivity extends Activity {
                 }
             }
         };
-        IntentFilter filter = new IntentFilter(SimpleMcpService.ACTION_COMMAND);
-        if (Build.VERSION.SDK_INT >= 33) registerReceiver(mcpCommandReceiver, filter, Context.RECEIVER_NOT_EXPORTED);
-        else registerReceiver(mcpCommandReceiver, filter);
-    }
+        IntentFilter mcpFilter = new IntentFilter(SimpleMcpService.ACTION_COMMAND);
+        if (Build.VERSION.SDK_INT >= 33) registerReceiver(mcpCommandReceiver, mcpFilter, Context.RECEIVER_NOT_EXPORTED);
+        else registerReceiver(mcpCommandReceiver, mcpFilter);
 
-    @Override protected void onStop() {
-        if (mcpCommandReceiver != null) {
-            try { unregisterReceiver(mcpCommandReceiver); } catch (Exception ignored) {}
-            mcpCommandReceiver = null;
-        }
-        super.onStop();
-    }
-
-    @Override public void onCreate(Bundle state) {
         super.onCreate(state);
         getWindow().setStatusBarColor(Color.rgb(7,27,18));
         getWindow().setNavigationBarColor(Color.rgb(7,27,18));
@@ -75,6 +66,14 @@ public class MainActivity extends Activity {
         line("Simple Android runtime " + profile.optString("profileVersion","1.0") + " loaded.");
         line("Profile source: Simple " + profile.optString("sourceVersion","unknown"));
         line("Type: simple help");
+    }
+
+    @Override protected void onDestroy() {
+        if (mcpCommandReceiver != null) {
+            try { unregisterReceiver(mcpCommandReceiver); } catch (Exception ignored) {}
+            mcpCommandReceiver = null;
+        }
+        super.onDestroy();
     }
 
     private void buildUi() {
