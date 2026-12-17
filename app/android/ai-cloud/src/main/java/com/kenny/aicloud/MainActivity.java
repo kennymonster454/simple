@@ -216,7 +216,7 @@ public class MainActivity extends Activity {
         try {
             Intent intent = new Intent(this, AiCloudService.class);
             if (Build.VERSION.SDK_INT >= 26) startForegroundService(intent); else startService(intent);
-            append("Local streaming bridge: http://127.0.0.1:8765\n");
+            append("Local streaming bridge: http://127.0.0.1:8766\n");
         } catch (Exception e) { status("Could not start local bridge: " + e.getMessage()); }
     }
 
