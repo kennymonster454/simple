@@ -52,7 +52,7 @@ jobs:
           SIMPLE_RELEASE_STORE_PASSWORD: ${{ secrets.SIMPLE_RELEASE_STORE_PASSWORD }}
           SIMPLE_RELEASE_KEY_ALIAS: ${{ secrets.SIMPLE_RELEASE_KEY_ALIAS }}
           SIMPLE_RELEASE_KEY_PASSWORD: ${{ secrets.SIMPLE_RELEASE_KEY_PASSWORD }}
-        run: gradle --no-daemon assembleRelease
+        run: gradle --no-daemon :app:assembleRelease
       - name: Name and verify APK
         run: |
           mkdir -p release
