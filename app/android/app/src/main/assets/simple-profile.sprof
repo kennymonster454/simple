@@ -4,7 +4,7 @@
   "name": "Simple",
   "sourceVersion": "3.7.1",
   "profileVersion": "1.0.8",
-  "description": "Simple Android-native profile with automatic profile migration, a built-in browser, HTML page creation, and on-demand MCP access to registered commands and features.",
+  "description": "Simple Android-native profile with automatic profile migration, a built-in browser with last-tab restoration, HTML page creation, and on-demand MCP access to registered commands and features.",
   "aliases": {
     "shwo": "show",
     "sho": "show",
@@ -26,6 +26,30 @@
     "comands": "commands"
   },
   "commands": [
+    {
+      "id": "browser-restore-setting",
+      "pattern": "^browser restore (on|off)$",
+      "action": "browser-session-setting",
+      "platforms": [
+        "android"
+      ]
+    },
+    {
+      "id": "browser-forget-tab",
+      "pattern": "^(forget last tab|clear browser session)$",
+      "action": "browser-session-clear",
+      "platforms": [
+        "android"
+      ]
+    },
+    {
+      "id": "browser-session-status",
+      "pattern": "^(show browser session status|browser session status)$",
+      "action": "browser-session-status",
+      "platforms": [
+        "android"
+      ]
+    },
     {
       "id": "timeline-100",
       "pattern": "^(simple )?timeline 100$",
@@ -482,6 +506,13 @@
       "background": "may-run-after-explicit-start",
       "toolDiscovery": "all-registered-simple-commands",
       "permissions": "Use Android-granted permissions; request user approval for OS-protected or sensitive operations."
+    },
+    {
+      "id": "browser-session-persistence",
+      "platforms": [
+        "android"
+      ],
+      "description": "Automatically saves and restores the last Simple Browser URL and scroll position. WebView cookies and DOM storage remain managed by Android WebView. Controlled with browser restore on/off and forget last tab."
     }
   ],
   "platformNotes": {
