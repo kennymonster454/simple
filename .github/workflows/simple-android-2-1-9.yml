@@ -26,6 +26,8 @@ jobs:
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.13"
 
       - name: Install Android SDK packages
         shell: bash
@@ -63,7 +65,7 @@ jobs:
 
       - name: Build signed release APK
         working-directory: app/android
-        run: gradle --no-daemon clean assembleRelease
+        run: gradle --version && gradle --no-daemon clean assembleRelease
 
       - name: Verify APK signature and version
         run: |
