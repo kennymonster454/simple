@@ -340,28 +340,56 @@ public class MainActivity extends Activity {
         int code=c.getResponseCode();InputStream in=code>=200&&code<300?c.getInputStream():c.getErrorStream();if(code<200||code>=300)throw new Exception("HTTP "+code);
         ByteArrayOutputStream b=new ByteArrayOutputStream();byte[] buf=new byte[8192];int n;while((n=in.read(buf))>0)b.write(buf,0,n);in.close();c.disconnect();return new String(b.toByteArray(),"UTF-8");
     }
+    private JSONObject loadBundledProfile() throws Exception {
+        InputStream in=getAssets().open("simple-profile.sprof");
+        ByteArrayOutputStream b=new ByteArrayOutputStream();
+        byte[] buf=new byte[8192];int n;while((n=in.read(buf))>0)b.write(buf,0,n);
+        in.close();
+        return readProfile(new String(b.toByteArray(),"UTF-8"));
+    }
+
     private void loadTimeline() {
-        line("Loading Simple app-profile timeline...");
+        line("Loading original Simple PowerShell history...");
         new Thread(()->{
             try {
-                String raw=httpGet("https://api.github.com/repos/kennymonster454/simple/commits?path=app/android/app/src/main/assets/simple-profile.sprof&per_page=25");
-                JSONArray commits=new JSONArray(raw);ArrayList<String> labels=new ArrayList<>();ArrayList<String> shas=new ArrayList<>();
-                for(int i=0;i<commits.length();i++){JSONObject c=commits.getJSONObject(i);String sha=c.optString("sha");JSONObject cm=c.getJSONObject("commit");String msg=cm.optString("message","").split("\\n")[0];String date=cm.getJSONObject("author").optString("date","");shas.add(sha);labels.add((i+1)+". "+date.substring(0,Math.min(10,date.length()))+" · "+sha.substring(0,7)+" · "+msg.split("\\n")[0]);}
+                String raw=httpGet("https://api.github.com/repos/kennymonster454/simple/commits?path=Microsoft.PowerShell_profile.ps1&per_page=100");
+                JSONArray commits=new JSONArray(raw);
+                ArrayList<String> labels=new ArrayList<>(),shas=new ArrayList<>(),messages=new ArrayList<>(),dates=new ArrayList<>();
+                for(int i=0;i<commits.length();i++){
+                    JSONObject c=commits.getJSONObject(i);String sha=c.optString("sha");
+                    JSONObject cm=c.getJSONObject("commit");String msg=cm.optString("message","").split("\\n")[0];
+                    String date=cm.getJSONObject("author").optString("date","");
+                    String day=date.length()>=10?date.substring(0,10):"unknown date";
+                    shas.add(sha);messages.add(msg);dates.add(date);
+                    labels.add((i+1)+". "+day+" · "+sha.substring(0,Math.min(7,sha.length()))+" · "+msg);
+                }
                 runOnUiThread(()->{
-                    if(labels.isEmpty()){error("No profile history found.");return;}
+                    if(labels.isEmpty()){error("No original PowerShell profile history found.");return;}
                     String[] choices=labels.toArray(new String[0]);
-                    new AlertDialog.Builder(this).setTitle("Simple Profile Timeline").setItems(choices,(d,which)->restoreTimeline(shas.get(which))).setNegativeButton("Cancel",null).show();
+                    new AlertDialog.Builder(this).setTitle("Simple Historical Timeline").setItems(choices,(d,which)->restoreTimeline(shas.get(which),messages.get(which),dates.get(which))).setNegativeButton("Cancel",null).show();
                 });
             }catch(Exception e){runOnUiThread(()->error("Timeline failed: "+e.getMessage()));}
         }).start();
     }
-    private void restoreTimeline(String sha) {
-        line("Downloading selected Simple profile version...");
+
+    private void restoreTimeline(String sha,String message,String date) {
+        line("Converting selected PowerShell profile into a native Simple Profile...");
         new Thread(()->{
             try {
-                JSONObject old=readProfile(httpGet("https://raw.githubusercontent.com/kennymonster454/simple/"+sha+"/app/android/app/src/main/assets/simple-profile.sprof"));
-                runOnUiThread(()->{try{String v=old.optString("profileVersion","unknown");saveProfile(old);line("Restored Simple profile version "+v+". A backup of the previous profile was saved.");}catch(Exception e){error("Restore failed: "+e.getMessage());}});
-            }catch(Exception e){runOnUiThread(()->error("Could not restore profile: "+e.getMessage()));}
+                String source=httpGet("https://raw.githubusercontent.com/kennymonster454/simple/"+sha+"/Microsoft.PowerShell_profile.ps1");
+                JSONObject base=loadBundledProfile();
+                JSONObject converted=SimpleProfileConverter.convertPowerShell(source,base,sha,message,date);
+                runOnUiThread(()->{
+                    try{
+                        String v=converted.optString("sourceVersion","unknown");
+                        saveProfile(converted);
+                        line("Restored converted Simple Profile from PowerShell Simple "+v+".");
+                        line("Original commit: "+sha.substring(0,Math.min(7,sha.length()))+" · "+message);
+                        line("A backup of the profile you had before restoring was saved.");
+                        line("Use simple update to return to the latest Android Simple Profile.");
+                    }catch(Exception e){error("Restore failed: "+e.getMessage());}
+                });
+            }catch(Exception e){runOnUiThread(()->error("Could not convert historical profile: "+e.getMessage()));}
         }).start();
     }
 
