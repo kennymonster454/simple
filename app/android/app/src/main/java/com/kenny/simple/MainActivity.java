@@ -195,7 +195,7 @@ public class MainActivity extends Activity {
         aiScreen.addView(aiTitle);
 
         TextView aiSubtitle = new TextView(this);
-        aiSubtitle.setText("AI assistant · Simple MCP integration");
+        aiSubtitle.setText("AI assistant · AI Cloud tools · Simple MCP");
         aiSubtitle.setTextColor(Color.LTGRAY);
         aiSubtitle.setTextSize(12);
         LinearLayout.LayoutParams subtitleParams = new LinearLayout.LayoutParams(-1,-2);
@@ -249,7 +249,7 @@ public class MainActivity extends Activity {
         if (showAi) checkAiCloud();
     }
 
-    private static final String AI_CLOUD_BASE = "http://127.0.0.1:8765";
+    private static final String AI_CLOUD_BASE = "http://127.0.0.1:8766";
     private void checkAiCloud() {
         new Thread(() -> {
             HttpURLConnection connection = null;
@@ -265,7 +265,7 @@ public class MainActivity extends Activity {
                 }
                 JSONObject status = new JSONObject(bytes.toString("UTF-8"));
                 boolean active = status.optBoolean("active",false);
-                String label = active ? "CONNECTED · " + status.optString("provider") + " · " + status.optString("model") : "AI Cloud found, but no provider is active.";
+                String label = active ? "CONNECTED · " + status.optString("provider") + " · " + status.optString("model") + (status.optBoolean("mcpConnected",false) ? " · MCP TOOLS READY" : " · Start simple mcp start") : "AI Cloud found, but no provider is active.";
                 runOnUiThread(() -> { aiStatus.setText(label); aiStatus.setTextColor(active ? Color.rgb(134,239,172) : Color.rgb(253,230,138)); });
             } catch (Exception e) {
                 runOnUiThread(() -> { aiStatus.setText("AI Cloud offline · Open AI Cloud and activate a provider."); aiStatus.setTextColor(Color.rgb(253,230,138)); });
