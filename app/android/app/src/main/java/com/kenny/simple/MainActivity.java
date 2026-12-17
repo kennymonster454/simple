@@ -222,7 +222,7 @@ public class MainActivity extends Activity {
     }
 
     private void handleMcpCommand(String matched) {
-        String operation = matched.toLowerCase(Locale.ROOT).replaceFirst("^mcp\\\\s+", "").trim();
+        String operation = matched.toLowerCase(Locale.ROOT).replaceFirst("^mcp\\s+", "").trim();
         if ("start".equals(operation)) {
             Intent service = new Intent(this, SimpleMcpService.class);
             if (Build.VERSION.SDK_INT >= 26) startForegroundService(service); else startService(service);
@@ -251,7 +251,17 @@ public class MainActivity extends Activity {
                     if (rule != null) { line("simple_" + rule.optString("id") + " — " + rule.optString("pattern")); count++; }
                 }
             }
-            line("MCP exposes " + count + " registered Android Simple commands as tools.");
+            JSONArray features = profile.optJSONArray("features");
+            int featureCount = 0;
+            if (features != null) for (int i = 0; i < features.length(); i++) {
+                JSONObject feature = features.optJSONObject(i);
+                JSONArray platforms = feature == null ? null : feature.optJSONArray("platforms");
+                if (feature != null && (platforms == null || hasPlatform(platforms, "android"))) {
+                    line("simple_feature_" + feature.optString("id") + " — " + feature.optString("description"));
+                    featureCount++;
+                }
+            }
+            line("MCP exposes " + count + " registered Android Simple commands and " + featureCount + " profile features.");
         } else error("Use simple mcp start, stop, status, or tools.");
     }
 
