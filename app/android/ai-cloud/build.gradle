@@ -1,5 +1,10 @@
 plugins { id 'com.android.application' }
 
+def releaseStoreFile = System.getenv("SIMPLE_RELEASE_KEYSTORE_FILE")
+def releaseStorePassword = System.getenv("SIMPLE_RELEASE_STORE_PASSWORD")
+def releaseKeyAlias = System.getenv("SIMPLE_RELEASE_KEY_ALIAS")
+def releaseKeyPassword = System.getenv("SIMPLE_RELEASE_KEY_PASSWORD")
+
 android {
     namespace 'com.kenny.aicloud'
     compileSdk 36
@@ -12,19 +17,20 @@ android {
     }
     signingConfigs {
         release {
-            def ksPath = System.getenv('AI_CLOUD_KEYSTORE_PATH')
-            if (ksPath) {
-                storeFile file(ksPath)
-                storePassword System.getenv('AI_CLOUD_STORE_PASSWORD')
-                keyAlias System.getenv('AI_CLOUD_KEY_ALIAS')
-                keyPassword System.getenv('AI_CLOUD_KEY_PASSWORD')
+            if (releaseStoreFile && releaseStorePassword && releaseKeyAlias && releaseKeyPassword) {
+                storeFile file(releaseStoreFile)
+                storePassword releaseStorePassword
+                keyAlias releaseKeyAlias
+                keyPassword releaseKeyPassword
             }
         }
     }
     buildTypes {
         release {
+            if (releaseStoreFile && releaseStorePassword && releaseKeyAlias && releaseKeyPassword) {
+                signingConfig signingConfigs.release
+            }
             minifyEnabled false
-            signingConfig signingConfigs.release
         }
     }
 }
