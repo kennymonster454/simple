@@ -3,8 +3,8 @@
   "formatVersion": 1,
   "name": "Simple",
   "sourceVersion": "3.7.1",
-  "profileVersion": "1.0.6",
-  "description": "Simple Android-native profile with on-demand MCP access to the full registered Simple feature and command catalog.",
+  "profileVersion": "1.0.7",
+  "description": "Simple Android-native profile with a built-in browser, HTML page creation, and on-demand MCP access to registered commands and features.",
   "aliases": {
     "shwo": "show",
     "sho": "show",
@@ -169,6 +169,22 @@
       "platforms": [
         "android",
         "windows"
+      ]
+    },
+    {
+      "id": "open-browser",
+      "pattern": "^open browser (.+)$",
+      "action": "open-browser",
+      "platforms": [
+        "android"
+      ]
+    },
+    {
+      "id": "create-html",
+      "pattern": "^create html page (.+?) with (.+)$",
+      "action": "create-html",
+      "platforms": [
+        "android"
       ]
     },
     {
@@ -393,6 +409,13 @@
         "windows"
       ],
       "description": "Lists prior app-readable profile commits and restores a selected version after making a backup."
+    },
+    {
+      "id": "simple-browser",
+      "platforms": [
+        "android"
+      ],
+      "description": "Built-in Simple WebView browser with address bar, back, forward, reload, home, local HTML files, localhost URLs, and direct HTML page creation through Simple commands and MCP."
     },
     {
       "id": "localhost-window",
