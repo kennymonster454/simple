@@ -29,6 +29,7 @@ public class MainActivity extends Activity {
     private LinearLayout output;
     private EditText command;
     private JSONObject profile;
+    private String profileRecoveryNotice = "";
     private File home, profileFile, currentDirectory;
     private boolean offline = false;
     private String vectorIp = "";
@@ -50,6 +51,10 @@ public class MainActivity extends Activity {
         profileFile=new File(getFilesDir(),"simple-profile.sprof");
         loadProfile();
         buildUi();
+        if (!profileRecoveryNotice.isEmpty()) {
+            line(profileRecoveryNotice);
+            Toast.makeText(this, profileRecoveryNotice, Toast.LENGTH_LONG).show();
+        }
         line("Simple Android runtime " + profile.optString("profileVersion","1.0") + " loaded.");
         line("Profile source: Simple " + profile.optString("sourceVersion","unknown"));
         line("Type: simple help");
@@ -92,51 +97,147 @@ public class MainActivity extends Activity {
 
     private void loadProfile() {
         try {
-            InputStream asset=getAssets().open("simple-profile.sprof");
-            ByteArrayOutputStream bundledBytes=new ByteArrayOutputStream();
-            byte[] buffer=new byte[8192]; int count;
-            while((count=asset.read(buffer))>0) bundledBytes.write(buffer,0,count);
-            asset.close();
-            JSONObject bundled=readProfile(bundledBytes.toString("UTF-8"));
-            if(!profileFile.exists()) {
-                writeText(profileFile,bundled.toString(2));
-                profile=bundled;
+            JSONObject bundled = loadBundledProfile();
+
+            if (!profileFile.exists()) {
+                writeText(profileFile, bundled.toString(2));
+                profile = bundled;
                 return;
             }
-            JSONObject installed=readProfile(new String(readBytes(profileFile),"UTF-8"));
-            boolean needsMigration=!installed.optString("profileVersion","").equals(bundled.optString("profileVersion",""));
-            JSONArray defaults=bundled.optJSONArray("commands");
-            JSONArray existing=installed.optJSONArray("commands");
-            if(defaults!=null) for(int i=0;i<defaults.length();i++) {
-                String id=defaults.getJSONObject(i).optString("id");
-                boolean found=false;
-                if(existing!=null) for(int j=0;j<existing.length();j++) if(id.equals(existing.getJSONObject(j).optString("id"))) { found=true; break; }
-                if(!found) needsMigration=true;
+
+            JSONObject installed = null;
+            try {
+                installed = readStartupProfile(profileFile);
+            } catch (Exception activeError) {
+                File backupDir = new File(home, "Backups");
+                File[] backups = backupDir.listFiles((dir, name) ->
+                    name.startsWith("simple-profile-") && name.endsWith(".sprof")
+                );
+                if (backups != null) {
+                    Arrays.sort(backups, (a, b) -> Long.compare(b.lastModified(), a.lastModified()));
+                    for (File backup : backups) {
+                        try {
+                            JSONObject candidate = readStartupProfile(backup);
+                            restoreProfileFile(backup);
+                            profile = candidate;
+                            profileRecoveryNotice = "Profile recovery: restored the latest valid backup.";
+                            return;
+                        } catch (Exception ignored) {
+                            // Try the next newest backup.
+                        }
+                    }
+                }
+
+                restoreProfileFileFromObject(bundled);
+                profile = bundled;
+                profileRecoveryNotice = "Profile recovery: restored the bundled default profile.";
+                return;
             }
-            if(needsMigration) {
-                JSONObject merged=new JSONObject(bundled.toString());
-                JSONObject aliases=new JSONObject();
-                JSONObject defaultAliases=bundled.optJSONObject("aliases");
-                JSONObject userAliases=installed.optJSONObject("aliases");
-                if(defaultAliases!=null) { java.util.Iterator<String> it=defaultAliases.keys(); while(it.hasNext()){String k=it.next();aliases.put(k,defaultAliases.get(k));} }
-                if(userAliases!=null) { java.util.Iterator<String> it=userAliases.keys(); while(it.hasNext()){String k=it.next();aliases.put(k,userAliases.get(k));} }
-                merged.put("aliases",aliases);
-                JSONArray mergedCommands=new JSONArray();
-                java.util.HashSet<String> commandIds=new java.util.HashSet<>();
-                if(defaults!=null) for(int i=0;i<defaults.length();i++){JSONObject item=defaults.getJSONObject(i);mergedCommands.put(item);commandIds.add(item.optString("id"));}
-                if(existing!=null) for(int i=0;i<existing.length();i++){JSONObject item=existing.getJSONObject(i);if(!commandIds.contains(item.optString("id")))mergedCommands.put(item);}
-                merged.put("commands",mergedCommands);
-                JSONArray mergedFeatures=new JSONArray();
-                java.util.HashSet<String> featureIds=new java.util.HashSet<>();
-                JSONArray defaultFeatures=bundled.optJSONArray("features"), userFeatures=installed.optJSONArray("features");
-                if(defaultFeatures!=null) for(int i=0;i<defaultFeatures.length();i++){JSONObject item=defaultFeatures.getJSONObject(i);mergedFeatures.put(item);featureIds.add(item.optString("id"));}
-                if(userFeatures!=null) for(int i=0;i<userFeatures.length();i++){JSONObject item=userFeatures.getJSONObject(i);if(!featureIds.contains(item.optString("id")))mergedFeatures.put(item);}
-                merged.put("features",mergedFeatures);
-                saveProfile(merged);
-            } else profile=installed;
-        } catch(Exception e) {
-            profile=new JSONObject();
-            line("Could not load Simple Profile: "+e.getMessage());
+
+            boolean needsMigration = !installed.optString("profileVersion", "")
+                .equals(bundled.optString("profileVersion", ""));
+            JSONArray defaults = bundled.optJSONArray("commands");
+            JSONArray existing = installed.optJSONArray("commands");
+            if (defaults != null) for (int i = 0; i < defaults.length(); i++) {
+                String id = defaults.getJSONObject(i).optString("id");
+                boolean found = false;
+                if (existing != null) for (int j = 0; j < existing.length(); j++) {
+                    if (id.equals(existing.getJSONObject(j).optString("id"))) { found = true; break; }
+                }
+                if (!found) needsMigration = true;
+            }
+
+            if (needsMigration) {
+                JSONObject merged = new JSONObject(bundled.toString());
+                JSONObject aliases = new JSONObject();
+                JSONObject defaultAliases = bundled.optJSONObject("aliases");
+                JSONObject userAliases = installed.optJSONObject("aliases");
+                if (defaultAliases != null) {
+                    java.util.Iterator<String> it = defaultAliases.keys();
+                    while (it.hasNext()) { String k = it.next(); aliases.put(k, defaultAliases.get(k)); }
+                }
+                if (userAliases != null) {
+                    java.util.Iterator<String> it = userAliases.keys();
+                    while (it.hasNext()) { String k = it.next(); aliases.put(k, userAliases.get(k)); }
+                }
+                merged.put("aliases", aliases);
+
+                JSONArray mergedCommands = new JSONArray();
+                java.util.HashSet<String> commandIds = new java.util.HashSet<>();
+                if (defaults != null) for (int i = 0; i < defaults.length(); i++) {
+                    JSONObject item = defaults.getJSONObject(i);
+                    mergedCommands.put(item);
+                    commandIds.add(item.optString("id"));
+                }
+                if (existing != null) for (int i = 0; i < existing.length(); i++) {
+                    JSONObject item = existing.getJSONObject(i);
+                    if (!commandIds.contains(item.optString("id"))) mergedCommands.put(item);
+                }
+                merged.put("commands", mergedCommands);
+
+                JSONArray mergedFeatures = new JSONArray();
+                java.util.HashSet<String> featureIds = new java.util.HashSet<>();
+                JSONArray defaultFeatures = bundled.optJSONArray("features");
+                JSONArray userFeatures = installed.optJSONArray("features");
+                if (defaultFeatures != null) for (int i = 0; i < defaultFeatures.length(); i++) {
+                    JSONObject item = defaultFeatures.getJSONObject(i);
+                    mergedFeatures.put(item);
+                    featureIds.add(item.optString("id"));
+                }
+                if (userFeatures != null) for (int i = 0; i < userFeatures.length(); i++) {
+                    JSONObject item = userFeatures.getJSONObject(i);
+                    if (!featureIds.contains(item.optString("id"))) mergedFeatures.put(item);
+                }
+                merged.put("features", mergedFeatures);
+
+                try {
+                    saveProfile(merged);
+                    profile = merged;
+                } catch (Exception migrationError) {
+                    profile = installed;
+                    profileRecoveryNotice = "Simple kept your existing profile; automatic profile migration could not be saved.";
+                }
+            } else {
+                profile = installed;
+            }
+        } catch (Exception e) {
+            profile = new JSONObject();
+            profileRecoveryNotice = "Simple could not load its bundled profile: " + e.getMessage();
+        }
+    }
+
+    private JSONObject readStartupProfile(File file) throws Exception {
+        JSONObject candidate = readProfile(new String(readBytes(file), "UTF-8"));
+        JSONArray commands = candidate.optJSONArray("commands");
+        if (commands == null || commands.length() == 0) {
+            throw new Exception("Profile has no commands.");
+        }
+        return candidate;
+    }
+
+    private void restoreProfileFile(File source) throws Exception {
+        File temp = new File(getFilesDir(), "simple-profile.recovery.tmp");
+        copyFile(source, temp);
+        readStartupProfile(temp);
+        if (profileFile.exists() && !profileFile.delete()) {
+            throw new Exception("Could not replace damaged profile.");
+        }
+        if (!temp.renameTo(profileFile)) {
+            copyFile(temp, profileFile);
+            temp.delete();
+        }
+    }
+
+    private void restoreProfileFileFromObject(JSONObject source) throws Exception {
+        File temp = new File(getFilesDir(), "simple-profile.recovery.tmp");
+        writeText(temp, source.toString(2));
+        readStartupProfile(temp);
+        if (profileFile.exists() && !profileFile.delete()) {
+            throw new Exception("Could not replace damaged profile.");
+        }
+        if (!temp.renameTo(profileFile)) {
+            copyFile(temp, profileFile);
+            temp.delete();
         }
     }
 
