@@ -36,6 +36,7 @@ public class MainActivity extends Activity {
     private WebView webView;
     private final ArrayDeque<String> scriptStack = new ArrayDeque<>();
     private BroadcastReceiver mcpCommandReceiver;
+    public static volatile boolean commandReceiverReady = false;
 
 
     @Override public void onCreate(Bundle state) {
@@ -65,9 +66,11 @@ public class MainActivity extends Activity {
         IntentFilter mcpFilter = new IntentFilter(SimpleMcpService.ACTION_COMMAND);
         if (Build.VERSION.SDK_INT >= 33) registerReceiver(mcpCommandReceiver, mcpFilter, Context.RECEIVER_NOT_EXPORTED);
         else registerReceiver(mcpCommandReceiver, mcpFilter);
+        commandReceiverReady = true;
     }
 
     @Override protected void onDestroy() {
+        commandReceiverReady = false;
         if (mcpCommandReceiver != null) {
             try { unregisterReceiver(mcpCommandReceiver); } catch (Exception ignored) {}
             mcpCommandReceiver = null;
