@@ -3,8 +3,8 @@
   "formatVersion": 1,
   "name": "Simple",
   "sourceVersion": "3.7.1",
-  "profileVersion": "1.0.5",
-  "description": "Simple Android-native profile. Version 1.0.5 restores the original PowerShell Simple profile history by converting historical versions into native Simple Profiles, so simple update timeline can browse and restore the original project history.",
+  "profileVersion": "1.0.6",
+  "description": "Simple Android-native profile. Version 1.0.6 repairs the historical PowerShell-to-Simple Profile converter so simple update timeline can convert and restore original PowerShell profile commits as native Simple Profiles.",
   "aliases": {
     "shwo": "show",
     "sho": "show",
