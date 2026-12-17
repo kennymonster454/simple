@@ -799,7 +799,7 @@ public class MainActivity extends Activity {
             }
             @Override public void onPageFinished(WebView v,String current) {
                 if(current!=null&&!current.equals("about:blank")) {
-                    String displayUrl=current.startsWith("https://simple.local/shortcut/")?"simple://"+current.substring("https://simple.local/shortcut/".length).replace("/",""):current.startsWith("https://simple.local/")?"simple://home":current;
+                    String displayUrl=current.startsWith("https://simple.local/shortcut/")?"simple://"+current.substring("https://simple.local/shortcut/".length()).replace("/",""):current.startsWith("https://simple.local/")?"simple://home":current;
                     address.setText(displayUrl);
                     if(browserRestorePending) {
                         final int savedY=browserRestoreScrollY;
