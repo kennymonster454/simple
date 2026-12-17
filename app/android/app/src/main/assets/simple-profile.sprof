@@ -4,7 +4,7 @@
   "name": "Simple",
   "sourceVersion": "3.7.1",
   "profileVersion": "1.0.6",
-  "description": "Simple Android-native profile. Version 1.0.6 repairs the historical PowerShell-to-Simple Profile converter so simple update timeline can convert and restore original PowerShell profile commits as native Simple Profiles.",
+  "description": "Simple Android-native profile with on-demand MCP access to the full registered Simple feature and command catalog.",
   "aliases": {
     "shwo": "show",
     "sho": "show",
@@ -311,6 +311,42 @@
         "android",
         "windows"
       ]
+    },
+    {
+      "id": "mcp-start",
+      "pattern": "^mcp start$",
+      "action": "mcp",
+      "platforms": [
+        "android",
+        "windows"
+      ]
+    },
+    {
+      "id": "mcp-stop",
+      "pattern": "^mcp stop$",
+      "action": "mcp",
+      "platforms": [
+        "android",
+        "windows"
+      ]
+    },
+    {
+      "id": "mcp-status",
+      "pattern": "^mcp status$",
+      "action": "mcp",
+      "platforms": [
+        "android",
+        "windows"
+      ]
+    },
+    {
+      "id": "mcp-tools",
+      "pattern": "^mcp tools$",
+      "action": "mcp",
+      "platforms": [
+        "android",
+        "windows"
+      ]
     }
   ],
   "features": [
@@ -409,10 +445,41 @@
         "windows"
       ],
       "description": "Loads the original Microsoft.PowerShell_profile.ps1 commit history and converts a selected historical version into a native Simple Profile before restoring it."
+    },
+    {
+      "id": "mcp-server",
+      "platforms": [
+        "android"
+      ],
+      "description": "On-demand Model Context Protocol server exposing the complete registered Simple command and feature catalog. Starts only with 'simple mcp start'; stops with 'simple mcp stop'.",
+      "commands": [
+        "mcp start",
+        "mcp stop",
+        "mcp status",
+        "mcp tools"
+      ],
+      "access": "all-registered-simple-features",
+      "startup": "explicit-command-only",
+      "background": "may-run-after-explicit-start",
+      "toolDiscovery": "all-registered-simple-commands",
+      "permissions": "Use Android-granted permissions; request user approval for OS-protected or sensitive operations."
     }
   ],
   "platformNotes": {
     "android": "Android has no Windows drive letters, PowerShell, WinForms, CIM, netsh, or desktop process list. Files are handled in app-scoped Simple storage; local HTML and SPE games run in WebView. Android's scoped-storage restrictions are respected.",
     "windows": "Microsoft.PowerShell_profile.ps1 remains the Windows implementation."
+  },
+  "mcp": {
+    "enabled": true,
+    "startup": "manual",
+    "startCommand": "simple mcp start",
+    "stopCommand": "simple mcp stop",
+    "statusCommand": "simple mcp status",
+    "toolsCommand": "simple mcp tools",
+    "accessScope": "all-registered-simple-features",
+    "exposeAllRegisteredCommands": true,
+    "exposeAllRegisteredFeatures": true,
+    "backgroundService": true,
+    "androidSecurity": "Respect Android OS permissions and user approval requirements."
   }
 }
