@@ -149,7 +149,7 @@ public class SimpleMcpService extends Service {
         if ("initialize".equals(method)) {
             result.put("protocolVersion", "2025-03-26");
             result.put("capabilities", new JSONObject().put("tools", new JSONObject()));
-            result.put("serverInfo", new JSONObject().put("name", "simple-mcp").put("version", "2.1.5"));
+            result.put("serverInfo", new JSONObject().put("name", "simple-mcp").put("version", "2.1.6"));
         } else if ("ping".equals(method)) {
             result = new JSONObject();
         } else if ("tools/list".equals(method)) {
