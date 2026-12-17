@@ -1,0 +1,76 @@
+name: Simple Android 2.1.9 Signed Release
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "app/android/**"
+      - ".github/workflows/simple-android-2-1-9.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  android-release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android SDK packages
+        run: sdkmanager "platforms;android-36" "build-tools;36.0.0"
+
+      - name: Configure release signing
+        env:
+          KEYSTORE_B64: ${{ secrets.SIMPLE_RELEASE_KEYSTORE_BASE64 || secrets.ANDROID_KEYSTORE_BASE64 || secrets.KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.SIMPLE_RELEASE_STORE_PASSWORD || secrets.ANDROID_KEYSTORE_PASSWORD || secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.SIMPLE_RELEASE_KEY_ALIAS || secrets.ANDROID_KEY_ALIAS || secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.SIMPLE_RELEASE_KEY_PASSWORD || secrets.ANDROID_KEY_PASSWORD || secrets.KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          if [ -z "$KEYSTORE_B64" ] || [ -z "$STORE_PASSWORD" ] || [ -z "$KEY_ALIAS" ] || [ -z "$KEY_PASSWORD" ]; then
+            echo "::error::Release signing secrets are missing. Add the existing production keystore (base64), store password, key alias, and key password as GitHub Actions secrets."
+            exit 1
+          fi
+          mkdir -p "$RUNNER_TEMP/simple-signing"
+          echo "$KEYSTORE_B64" | base64 --decode > "$RUNNER_TEMP/simple-signing/release.jks"
+          test -s "$RUNNER_TEMP/simple-signing/release.jks"
+          echo "SIMPLE_RELEASE_KEYSTORE_FILE=$RUNNER_TEMP/simple-signing/release.jks" >> "$GITHUB_ENV"
+          echo "SIMPLE_RELEASE_STORE_PASSWORD=$STORE_PASSWORD" >> "$GITHUB_ENV"
+          echo "SIMPLE_RELEASE_KEY_ALIAS=$KEY_ALIAS" >> "$GITHUB_ENV"
+          echo "SIMPLE_RELEASE_KEY_PASSWORD=$KEY_PASSWORD" >> "$GITHUB_ENV"
+
+      - name: Build signed release APK
+        working-directory: app/android
+        run: gradle --no-daemon clean assembleRelease
+
+      - name: Verify APK signature and version
+        run: |
+          set -euo pipefail
+          APK="app/android/app/build/outputs/apk/release/app-release.apk"
+          test -s "$APK"
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose "$APK"
+          "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging "$APK" | grep -E "package: name='com.kenny.simple' versionCode='219' versionName='2.1.9'"
+
+      - name: Prepare artifact
+        run: |
+          mkdir -p release-output
+          cp app/android/app/build/outputs/apk/release/app-release.apk release-output/Simple-Android-2.1.9.apk
+
+      - name: Upload signed APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Simple-Android-2.1.9-SIGNED-APK
+          path: release-output/Simple-Android-2.1.9.apk
+          if-no-files-found: error
+          retention-days: 14
