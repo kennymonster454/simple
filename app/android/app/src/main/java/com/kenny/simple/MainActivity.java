@@ -40,20 +40,6 @@ public class MainActivity extends Activity {
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
-        mcpCommandReceiver = new BroadcastReceiver() {
-            @Override public void onReceive(Context context, Intent intent) {
-                String requested = intent.getStringExtra(SimpleMcpService.EXTRA_COMMAND);
-                if (requested != null && !requested.trim().isEmpty()) {
-                    line("[MCP] > " + requested);
-                    executeLine(requested);
-                }
-            }
-        };
-        IntentFilter mcpFilter = new IntentFilter(SimpleMcpService.ACTION_COMMAND);
-        if (Build.VERSION.SDK_INT >= 33) registerReceiver(mcpCommandReceiver, mcpFilter, Context.RECEIVER_NOT_EXPORTED);
-        else registerReceiver(mcpCommandReceiver, mcpFilter);
-
-        super.onCreate(state);
         getWindow().setStatusBarColor(Color.rgb(7,27,18));
         getWindow().setNavigationBarColor(Color.rgb(7,27,18));
         File ext=getExternalFilesDir(null);
@@ -66,6 +52,19 @@ public class MainActivity extends Activity {
         line("Simple Android runtime " + profile.optString("profileVersion","1.0") + " loaded.");
         line("Profile source: Simple " + profile.optString("sourceVersion","unknown"));
         line("Type: simple help");
+
+        mcpCommandReceiver = new BroadcastReceiver() {
+            @Override public void onReceive(Context context, Intent intent) {
+                String requested = intent.getStringExtra(SimpleMcpService.EXTRA_COMMAND);
+                if (requested != null && !requested.trim().isEmpty()) {
+                    line("[MCP] > " + requested);
+                    executeLine(requested);
+                }
+            }
+        };
+        IntentFilter mcpFilter = new IntentFilter(SimpleMcpService.ACTION_COMMAND);
+        if (Build.VERSION.SDK_INT >= 33) registerReceiver(mcpCommandReceiver, mcpFilter, Context.RECEIVER_NOT_EXPORTED);
+        else registerReceiver(mcpCommandReceiver, mcpFilter);
     }
 
     @Override protected void onDestroy() {
