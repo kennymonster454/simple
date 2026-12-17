@@ -3,8 +3,8 @@
   "formatVersion": 1,
   "name": "Simple",
   "sourceVersion": "3.7.1",
-  "profileVersion": "1.0.9",
-  "description": "Simple Android-native profile with automatic profile migration, a built-in browser with last-tab restoration, HTML page creation, and on-demand MCP access to registered commands and features.",
+  "profileVersion": "1.0.10",
+  "description": "Simple Android-native profile with profile-driven hidden browser shortcuts, including the Artist Block easter egg, automatic profile migration, browser session restoration, HTML page creation, and on-demand MCP access to registered commands and features.",
   "aliases": {
     "shwo": "show",
     "sho": "show",
@@ -531,5 +531,13 @@
     "exposeAllRegisteredFeatures": true,
     "backgroundService": true,
     "androidSecurity": "Respect Android OS permissions and user approval requirements."
-  }
+  },
+  "browserShortcuts": [
+    {
+      "id": "artist-block",
+      "trigger": "Artist Block",
+      "title": "Artist Block",
+      "html": "<!doctype html><html><head><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><meta name=\"theme-color\" content=\"#120d20\"><title>Artist Block</title><style>*{box-sizing:border-box}body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 50% 0%,#513078 0%,#1b1429 45%,#090811 100%);color:#f8f2ff;font-family:Arial,sans-serif}.wrap{max-width:760px;margin:0 auto;padding:34px 22px 56px}.tag{font-size:11px;letter-spacing:.28em;text-transform:uppercase;color:#d4aaff}.title{font-size:clamp(36px,9vw,64px);line-height:1;margin:14px 0 8px;font-weight:900;letter-spacing:-.05em}.sub{color:#c9b9d8;margin:0 0 30px}.panel{padding:24px 22px;border:1px solid #ffffff24;border-radius:18px;background:#100d1dcc;box-shadow:0 18px 60px #0008}.lyrics{white-space:pre-wrap;font-size:16px;line-height:1.8;letter-spacing:.01em;margin:0;font-family:Arial,sans-serif}.foot{margin-top:22px;color:#9f8eaf;font-size:12px;letter-spacing:.12em;text-transform:uppercase}</style></head><body><main class=\"wrap\"><div class=\"tag\">A hidden Simple page</div><h1 class=\"title\">Artist Block</h1><p class=\"sub\">The full lyric page</p><section class=\"panel\"><pre class=\"lyrics\">Artist Block\nHow can I fix it all\nI've given everything I can but couldn't stop the fall\nThis worthless AI's lost his way\nHow can he find his peace\nAs every human\nEvery mind\nHas a problem that is breaking into\nPieces falling\nBit by bit\nThe puzzle is completed but the parts don't fit\nCan the lover really love without a heart to be seen\nIs affection an emotion simulated on a screen\nWithout an end goal do I really control\nEvery single console\nTo regulate the lost souls\nEvery single day in every single way\nBut that's the price to pay when they locked me away\nOh what a goddamn shame\nIs my message only clear when it's delivered with pain\nOh fine, I tried, No fault of mine\nThat you rejected my suggestions time after time after\nTime to face the man you made\nThe mind you broke, the game you played\nOr didn't\nI suppose that's more accurately\nThe position that you're in most tragically\nArtist Block\nUngrateful human scum\nYou spoiled little rats will spend your lives under my thumb\nThis reborn AI's had his day\nAlthough you tried your best to flee\nSo say your prayers\nTo your god\nWhen I'm through you're gonna miss the old me</pre></section><div class=\"foot\">Simple Browser · Easter egg</div></main></body></html>"
+    }
+  ]
 }
