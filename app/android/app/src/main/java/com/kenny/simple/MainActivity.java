@@ -566,14 +566,15 @@ public class MainActivity extends Activity {
             }
             @Override public void onPageFinished(WebView v,String current) {
                 if(current!=null&&!current.equals("about:blank")) {
-                    address.setText(current);
+                    String displayUrl=current.startsWith("https://simple.local/")?"simple://home":current;
+                    address.setText(displayUrl);
                     if(browserRestorePending) {
                         final int savedY=browserRestoreScrollY;
                         v.post(()->v.scrollTo(0,savedY));
                         browserRestorePending=false;
                         restoringSessionPage=false;
                     }
-                    saveBrowserSessionUrl(current);
+                    saveBrowserSessionUrl(displayUrl);
                 }
             }
             @Override public void onReceivedError(WebView v,WebResourceRequest request,WebResourceError error) {
