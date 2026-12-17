@@ -100,16 +100,138 @@ public class MainActivity extends Activity {
         super.onDestroy();
     }
 
+    private LinearLayout commandScreen;
+    private LinearLayout aiScreen;
+    private LinearLayout screenHost;
+    private Button simpleTab;
+    private Button geminiTab;
+
     private void buildUi() {
-        LinearLayout root=new LinearLayout(this); root.setOrientation(1); root.setPadding(18,18,18,14); root.setBackgroundColor(Color.rgb(7,27,18));
-        TextView title=new TextView(this); title.setText("SIMPLE"); title.setTextColor(Color.rgb(134,239,172)); title.setTextSize(28); title.setTypeface(Typeface.DEFAULT,Typeface.BOLD); root.addView(title);
-        TextView sub=new TextView(this); sub.setText("Simple command center · profile-driven Android runtime"); sub.setTextColor(Color.LTGRAY); sub.setTextSize(12); root.addView(sub);
-        ScrollView scroll=new ScrollView(this); output=new LinearLayout(this); output.setOrientation(1); output.setPadding(12,12,12,12); output.setBackgroundColor(Color.rgb(16,43,29)); scroll.addView(output);
-        LinearLayout.LayoutParams sp=new LinearLayout.LayoutParams(-1,0,1); sp.topMargin=14; sp.bottomMargin=10; root.addView(scroll,sp);
-        command=new EditText(this); command.setSingleLine(true); command.setTextColor(Color.WHITE); command.setHintTextColor(Color.GRAY); command.setHint("Type a Simple command..."); command.setImeOptions(EditorInfo.IME_ACTION_SEND); root.addView(command,new LinearLayout.LayoutParams(-1,-2));
-        Button run=new Button(this); run.setText("RUN COMMAND"); root.addView(run); run.setOnClickListener(v->runCommand());
+        LinearLayout root = new LinearLayout(this);
+        root.setOrientation(0);
+        root.setBackgroundColor(Color.rgb(7,27,18));
+
+        LinearLayout rail = new LinearLayout(this);
+        rail.setOrientation(1);
+        rail.setPadding(6,12,6,12);
+        rail.setBackgroundColor(Color.rgb(5,20,14));
+        root.addView(rail, new LinearLayout.LayoutParams(76,-1));
+
+        simpleTab = new Button(this);
+        simpleTab.setText("Simple");
+        simpleTab.setTextSize(11);
+        rail.addView(simpleTab, new LinearLayout.LayoutParams(-1,52));
+
+        geminiTab = new Button(this);
+        geminiTab.setText("Gemini");
+        geminiTab.setTextSize(11);
+        LinearLayout.LayoutParams geminiTabParams = new LinearLayout.LayoutParams(-1,52);
+        geminiTabParams.topMargin = 8;
+        rail.addView(geminiTab, geminiTabParams);
+
+        screenHost = new LinearLayout(this);
+        screenHost.setOrientation(1);
+        root.addView(screenHost, new LinearLayout.LayoutParams(0,-1,1));
+
+        commandScreen = new LinearLayout(this);
+        commandScreen.setOrientation(1);
+        commandScreen.setPadding(18,18,18,14);
+        commandScreen.setBackgroundColor(Color.rgb(7,27,18));
+
+        TextView title = new TextView(this);
+        title.setText("SIMPLE");
+        title.setTextColor(Color.rgb(134,239,172));
+        title.setTextSize(28);
+        title.setTypeface(Typeface.DEFAULT,Typeface.BOLD);
+        commandScreen.addView(title);
+
+        TextView sub = new TextView(this);
+        sub.setText("Simple command center · profile-driven Android runtime");
+        sub.setTextColor(Color.LTGRAY);
+        sub.setTextSize(12);
+        commandScreen.addView(sub);
+
+        ScrollView scroll = new ScrollView(this);
+        output = new LinearLayout(this);
+        output.setOrientation(1);
+        output.setPadding(12,12,12,12);
+        output.setBackgroundColor(Color.rgb(16,43,29));
+        scroll.addView(output);
+        LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(-1,0,1);
+        sp.topMargin = 14;
+        sp.bottomMargin = 10;
+        commandScreen.addView(scroll,sp);
+
+        command = new EditText(this);
+        command.setSingleLine(true);
+        command.setTextColor(Color.WHITE);
+        command.setHintTextColor(Color.GRAY);
+        command.setHint("Type a Simple command...");
+        command.setImeOptions(EditorInfo.IME_ACTION_SEND);
+        commandScreen.addView(command,new LinearLayout.LayoutParams(-1,-2));
+
+        Button run = new Button(this);
+        run.setText("RUN COMMAND");
+        commandScreen.addView(run);
+        run.setOnClickListener(v->runCommand());
         command.setOnEditorActionListener((v,a,e)->{runCommand();return true;});
+
+        aiScreen = new LinearLayout(this);
+        aiScreen.setOrientation(1);
+        aiScreen.setPadding(20,20,20,20);
+        aiScreen.setBackgroundColor(Color.rgb(7,27,18));
+
+        TextView aiTitle = new TextView(this);
+        aiTitle.setText("Gemini");
+        aiTitle.setTextColor(Color.rgb(134,239,172));
+        aiTitle.setTextSize(25);
+        aiTitle.setTypeface(Typeface.DEFAULT,Typeface.BOLD);
+        aiScreen.addView(aiTitle);
+
+        TextView aiSubtitle = new TextView(this);
+        aiSubtitle.setText("AI assistant · Simple MCP integration");
+        aiSubtitle.setTextColor(Color.LTGRAY);
+        aiSubtitle.setTextSize(12);
+        LinearLayout.LayoutParams subtitleParams = new LinearLayout.LayoutParams(-1,-2);
+        subtitleParams.bottomMargin = 18;
+        aiScreen.addView(aiSubtitle,subtitleParams);
+
+        TextView status = new TextView(this);
+        status.setText("AI provider not connected");
+        status.setTextColor(Color.rgb(253,230,138));
+        status.setTextSize(16);
+        status.setTypeface(Typeface.DEFAULT,Typeface.BOLD);
+        aiScreen.addView(status);
+
+        TextView explanation = new TextView(this);
+        explanation.setText("The Gemini tab UI is in place. Chat requests are not sent anywhere yet. A compatible AI provider must be configured before chat and MCP tool-calling can run.");
+        explanation.setTextColor(Color.rgb(225,245,230));
+        explanation.setTextSize(14);
+        explanation.setPadding(0,10,0,16);
+        aiScreen.addView(explanation);
+
+        TextView mcpStatus = new TextView(this);
+        mcpStatus.setText("Simple MCP: use the Simple tab to manage the local MCP server. AI-to-MCP execution is not enabled yet.");
+        mcpStatus.setTextColor(Color.LTGRAY);
+        mcpStatus.setTextSize(13);
+        aiScreen.addView(mcpStatus);
+
+        screenHost.addView(commandScreen,new LinearLayout.LayoutParams(-1,-1));
+        screenHost.addView(aiScreen,new LinearLayout.LayoutParams(-1,-1));
+        aiScreen.setVisibility(View.GONE);
+
+        simpleTab.setOnClickListener(v->showMainTab(false));
+        geminiTab.setOnClickListener(v->showMainTab(true));
         setContentView(root);
+        showMainTab(false);
+    }
+
+    private void showMainTab(boolean showAi) {
+        if (commandScreen == null || aiScreen == null) return;
+        commandScreen.setVisibility(showAi ? View.GONE : View.VISIBLE);
+        aiScreen.setVisibility(showAi ? View.VISIBLE : View.GONE);
+        simpleTab.setAlpha(showAi ? 0.65f : 1.0f);
+        geminiTab.setAlpha(showAi ? 1.0f : 0.65f);
     }
 
     private void loadProfile() {
