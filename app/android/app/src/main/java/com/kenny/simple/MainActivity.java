@@ -753,6 +753,29 @@ public class MainActivity extends Activity {
         } catch(Exception e){error("Could not create HTML page: "+e.getMessage());}
     }
 
+    private JSONObject findBrowserShortcut(String phrase) {
+        if(profile==null||phrase==null)return null;
+        String key=phrase.trim();
+        if(key.regionMatches(true,0,"simple://",0,9))key=key.substring(9);
+        JSONArray shortcuts=profile.optJSONArray("browserShortcuts");
+        if(shortcuts==null)return null;
+        for(int i=0;i<shortcuts.length();i++){
+            JSONObject item=shortcuts.optJSONObject(i);if(item==null)continue;
+            String id=item.optString("id",""),trigger=item.optString("trigger","");
+            if(key.equalsIgnoreCase(trigger)||key.equalsIgnoreCase(id)||key.equalsIgnoreCase("simple://"+id))return item;
+        }
+        return null;
+    }
+
+    private void loadBrowserShortcut(WebView view,EditText address,JSONObject shortcut) {
+        String id=shortcut.optString("id","").replaceAll("[^A-Za-z0-9_-]","");
+        if(id.isEmpty())return;
+        address.setText("simple://"+id);
+        String html=shortcut.optString("html","<!doctype html><html><body><h1>"+shortcut.optString("title","Simple page")+"</h1></body></html>");
+        view.loadDataWithBaseURL("https://simple.local/shortcut/"+id+"/",html,"text/html","UTF-8",null);
+        saveBrowserSessionUrl("simple://"+id);
+    }
+
     private void showUrl(String url,String title) { showBrowser(url,null,title); }
 
     private void showBrowser(String url,String html,String title) {
@@ -776,7 +799,7 @@ public class MainActivity extends Activity {
             }
             @Override public void onPageFinished(WebView v,String current) {
                 if(current!=null&&!current.equals("about:blank")) {
-                    String displayUrl=current.startsWith("https://simple.local/")?"simple://home":current;
+                    String displayUrl=current.startsWith("https://simple.local/shortcut/")?"simple://"+current.substring("https://simple.local/shortcut/".length).replace("/",""):current.startsWith("https://simple.local/")?"simple://home":current;
                     address.setText(displayUrl);
                     if(browserRestorePending) {
                         final int savedY=browserRestoreScrollY;
@@ -805,6 +828,8 @@ public class MainActivity extends Activity {
         webDialog=new Dialog(this);webDialog.setContentView(root);webDialog.show();webDialog.getWindow().setLayout(ViewGroup.LayoutParams.MATCH_PARENT,ViewGroup.LayoutParams.MATCH_PARENT);
         Runnable navigate=()->{
             String entered=address.getText().toString().trim();if(entered.isEmpty())return;
+            JSONObject browserShortcut=findBrowserShortcut(entered);
+            if(browserShortcut!=null){loadBrowserShortcut(view,address,browserShortcut);return;}
             if(entered.equals("simple://home")){address.setText("simple://home");view.loadDataWithBaseURL("https://simple.local/",SIMPLE_HOME_HTML,"text/html","UTF-8",null);return;}
             if(!entered.matches("(?i)^[a-z][a-z0-9+.-]*://.*")) {
                 File local=resolvePath(entered);
@@ -833,6 +858,7 @@ public class MainActivity extends Activity {
         else {
             if(browserRestorePending) restoringSessionPage=true;
             if(url.equals("simple://home"))view.loadDataWithBaseURL("https://simple.local/",SIMPLE_HOME_HTML,"text/html","UTF-8",null);
+            else if(url.startsWith("simple://")){JSONObject shortcut=findBrowserShortcut(url);if(shortcut!=null)loadBrowserShortcut(view,address,shortcut);else view.loadDataWithBaseURL("https://simple.local/",SIMPLE_HOME_HTML,"text/html","UTF-8",null);}
             else view.loadUrl(url);
         }
     }
