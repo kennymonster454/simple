@@ -503,7 +503,7 @@ public class MainActivity extends Activity {
         line("Checking for Simple profile updates...");
         new Thread(()->{
             try {
-                String url="https://raw.githubusercontent.com/kennymonster454/simple/main/app/android/app/src/main/assets/simple-profile.sprof";
+                String url="https://raw.githubusercontent.com/kennymonster454/simple/main/app/android/app/src/main/assets/simple-profile.sprof?cacheBust="+System.currentTimeMillis();
                 JSONObject latest=readProfile(httpGet(url));
                 runOnUiThread(()->{try{
                     String installed=profile.optString("profileVersion","0"), incoming=latest.optString("profileVersion","0");
@@ -515,7 +515,7 @@ public class MainActivity extends Activity {
         }).start();
     }
     private String httpGet(String address) throws Exception {
-        HttpURLConnection c=(HttpURLConnection)new URL(address).openConnection();c.setConnectTimeout(12000);c.setReadTimeout(20000);c.setRequestProperty("User-Agent","Simple-Android");c.setRequestProperty("Accept","application/json");
+        HttpURLConnection c=(HttpURLConnection)new URL(address).openConnection();c.setConnectTimeout(12000);c.setReadTimeout(20000);c.setRequestProperty("User-Agent","Simple-Android");c.setRequestProperty("Accept","application/json");c.setRequestProperty("Cache-Control","no-cache, no-store, max-age=0");c.setRequestProperty("Pragma","no-cache");
         int code=c.getResponseCode();InputStream in=code>=200&&code<300?c.getInputStream():c.getErrorStream();if(code<200||code>=300)throw new Exception("HTTP "+code);
         ByteArrayOutputStream b=new ByteArrayOutputStream();byte[] buf=new byte[8192];int n;while((n=in.read(buf))>0)b.write(buf,0,n);in.close();c.disconnect();return new String(b.toByteArray(),"UTF-8");
     }
