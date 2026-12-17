@@ -31,14 +31,28 @@ jobs:
         uses: gradle/gradle-build-action@v3
         with:
           gradle-version: "8.13"
-      - name: Build AI Cloud APK
+      - name: Prepare release keystore
+        env:
+          KEYSTORE_BASE64: ${{ secrets.AI_CLOUD_RELEASE_KEYSTORE_BASE64 }}
+        run: |
+          test -n "$KEYSTORE_BASE64"
+          echo "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/aicloud-release.jks"
+          test -s "$RUNNER_TEMP/aicloud-release.jks"
+      - name: Build signed AI Cloud APK
         working-directory: app/android
+        env:
+          AI_CLOUD_KEYSTORE_PATH: ${{ runner.temp }}/aicloud-release.jks
+          AI_CLOUD_STORE_PASSWORD: ${{ secrets.AI_CLOUD_RELEASE_STORE_PASSWORD }}
+          AI_CLOUD_KEY_ALIAS: ${{ secrets.AI_CLOUD_RELEASE_KEY_ALIAS }}
+          AI_CLOUD_KEY_PASSWORD: ${{ secrets.AI_CLOUD_RELEASE_KEY_PASSWORD }}
         run: gradle --no-daemon :ai-cloud:assembleRelease
       - name: Name APK
         run: |
           mkdir -p release
-          cp app/android/ai-cloud/build/outputs/apk/release/ai-cloud-release-unsigned.apk release/AI-Cloud-Android-1.0.0.apk
+          cp app/android/ai-cloud/build/outputs/apk/release/ai-cloud-release.apk release/AI-Cloud-Android-1.0.0.apk
           test -s release/AI-Cloud-Android-1.0.0.apk
+      - name: Verify APK signature
+        run: "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose release/AI-Cloud-Android-1.0.0.apk
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
