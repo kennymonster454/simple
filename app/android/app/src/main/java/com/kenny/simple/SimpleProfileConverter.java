@@ -97,7 +97,11 @@ public final class SimpleProfileConverter {
         return version == null ? "unknown" : version.replaceAll("[^A-Za-z0-9._-]", "_");
     }
 
-    private static void add(JSONArray values, String value) throws Exception {\n        if (!contains(values, value)) values.put(value);\n    }\n\n    private static boolean contains(JSONArray values, String value) {
+    private static void add(JSONArray values, String value) throws Exception {
+        if (!contains(values, value)) values.put(value);
+    }
+
+    private static boolean contains(JSONArray values, String value) {
         for (int i = 0; i < values.length(); i++) {
             if (value.equals(values.optString(i))) return true;
         }
@@ -119,7 +123,8 @@ public final class SimpleProfileConverter {
         if (p.contains("show my folders") || p.contains("show folders")) return "list-folders";
         if (p.contains("show running programs") || p.contains("show my programs")) return "running-programs";
         if (p.contains("open in simple")) return "open-text";
-        if (p.contains("open window")) return "open-window";\n        if (p.contains("open ([a-z]:") || p.contains("open (.+)")) return "open-path";
+        if (p.contains("open window")) return "open-window";
+        if (p.contains("open ([a-z]:") || p.contains("open (.+)")) return "open-path";
         if (p.contains("go to")) return "go-to";
         if (p.contains("create a folder")) return "create-folder";
         if (p.contains("find a file")) return "find-file";
