@@ -226,6 +226,7 @@ public class SimpleMcpService extends Service {
             }
         }
         if (!valid) return toolError("Command does not match this registered Android Simple tool.");
+        if (!MainActivity.commandReceiverReady) return toolError("Open Simple once to activate its command runtime, then reconnect to MCP.");
         Intent dispatch = new Intent(ACTION_COMMAND).setPackage(getPackageName()).putExtra(EXTRA_COMMAND, command);
         sendBroadcast(dispatch);
         return new JSONObject().put("content", new JSONArray().put(new JSONObject()
