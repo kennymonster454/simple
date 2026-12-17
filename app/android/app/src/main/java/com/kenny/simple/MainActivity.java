@@ -35,6 +35,31 @@ public class MainActivity extends Activity {
     private Dialog webDialog;
     private WebView webView;
     private final ArrayDeque<String> scriptStack = new ArrayDeque<>();
+    private BroadcastReceiver mcpCommandReceiver;
+
+    @Override protected void onStart() {
+        super.onStart();
+        mcpCommandReceiver = new BroadcastReceiver() {
+            @Override public void onReceive(Context context, Intent intent) {
+                String requested = intent.getStringExtra(SimpleMcpService.EXTRA_COMMAND);
+                if (requested != null && !requested.trim().isEmpty()) {
+                    line("[MCP] > " + requested);
+                    executeLine(requested);
+                }
+            }
+        };
+        IntentFilter filter = new IntentFilter(SimpleMcpService.ACTION_COMMAND);
+        if (Build.VERSION.SDK_INT >= 33) registerReceiver(mcpCommandReceiver, filter, Context.RECEIVER_NOT_EXPORTED);
+        else registerReceiver(mcpCommandReceiver, filter);
+    }
+
+    @Override protected void onStop() {
+        if (mcpCommandReceiver != null) {
+            try { unregisterReceiver(mcpCommandReceiver); } catch (Exception ignored) {}
+            mcpCommandReceiver = null;
+        }
+        super.onStop();
+    }
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
@@ -154,6 +179,7 @@ public class MainActivity extends Activity {
     private void execute(String a,Matcher m) throws Exception {
         switch(a) {
             case "help": showHelp(); break;
+            case "mcp": handleMcpCommand(m.group()); break;
             case "version": line("Simple Android "+profile.optString("profileVersion","1.0")+" (PowerShell source "+profile.optString("sourceVersion","unknown")+")"); break;
             case "print": line(m.groupCount()>0?m.group(1):""); break;
             case "time": line(DateFormat.getDateTimeInstance().format(new Date())); break;
@@ -195,6 +221,45 @@ public class MainActivity extends Activity {
             case "localhost": localhost(m.group(1),m.group(2)); break;
             default: error("This action is not implemented by the Android runtime: "+a);
         }
+    }
+
+    private void handleMcpCommand(String matched) {
+        String operation = matched.toLowerCase(Locale.ROOT).replaceFirst("^mcp\\\\s+", "").trim();
+        if ("start".equals(operation)) {
+            Intent service = new Intent(this, SimpleMcpService.class);
+            if (Build.VERSION.SDK_INT >= 26) startForegroundService(service); else startService(service);
+            getSharedPreferences("simple_mcp", MODE_PRIVATE).edit().putBoolean("running", true).apply();
+            line("Simple MCP starting on http://127.0.0.1:8765/mcp");
+            line("Use 'simple mcp status' to view the connection token.");
+        } else if ("stop".equals(operation)) {
+            stopService(new Intent(this, SimpleMcpService.class));
+            getSharedPreferences("simple_mcp", MODE_PRIVATE).edit().putBoolean("running", false).apply();
+            line("Simple MCP stopped.");
+        } else if ("status".equals(operation)) {
+            boolean active = getSharedPreferences("simple_mcp", MODE_PRIVATE).getBoolean("running", false);
+            line("Simple MCP: " + (active ? "RUNNING" : "STOPPED"));
+            if (active) {
+                line("Endpoint: http://127.0.0.1:8765/mcp");
+                line("Authorization: Bearer " + getSharedPreferences("simple_mcp", MODE_PRIVATE).getString("token", "not available"));
+                line("Transport: authenticated HTTP on loopback only.");
+            }
+        } else if ("tools".equals(operation)) {
+            JSONArray rules = profile.optJSONArray("commands");
+            int count = 0;
+            if (rules != null) for (int i = 0; i < rules.length(); i++) {
+                JSONObject rule = rules.optJSONObject(i);
+                JSONArray platforms = rule == null ? null : rule.optJSONArray("platforms");
+                if (platforms == null || hasPlatform(platforms, "android")) {
+                    if (rule != null) { line("simple_" + rule.optString("id") + " — " + rule.optString("pattern")); count++; }
+                }
+            }
+            line("MCP exposes " + count + " registered Android Simple commands as tools.");
+        } else error("Use simple mcp start, stop, status, or tools.");
+    }
+
+    private boolean hasPlatform(JSONArray platforms, String platform) {
+        for (int i = 0; i < platforms.length(); i++) if (platform.equalsIgnoreCase(platforms.optString(i))) return true;
+        return false;
     }
 
     private void listFiles(boolean folders,File dir) {
@@ -423,6 +488,7 @@ public class MainActivity extends Activity {
         line("simple vector ip <address>  |  simple open calculator");
         line("simple show my computer info  |  simple show wifi status");
         line("simple update  |  simple update localhost <port>  |  simple update timeline");
+        line("simple mcp start  |  simple mcp stop  |  simple mcp status  |  simple mcp tools");
         line("simple show simple version");
         line("Files are stored in: "+home.getAbsolutePath());
         line("Android limitations: no Windows drive letters, PowerShell, Notepad, CIM, or full process list.");
