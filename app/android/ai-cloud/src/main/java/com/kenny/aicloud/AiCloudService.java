@@ -17,16 +17,19 @@ import java.io.*;
 import java.net.*;
 import java.nio.charset.StandardCharsets;
 import java.security.KeyStore;
+import java.util.*;
 import javax.crypto.Cipher;
 import javax.crypto.KeyGenerator;
 import javax.crypto.SecretKey;
 import javax.crypto.spec.GCMParameterSpec;
 
 public class AiCloudService extends Service {
-    public static final int PORT=8765;
+    public static final int PORT=8766;
+    private static final String MCP_BASE="http://127.0.0.1:8765";
     private static final String PREFS="ai_cloud_settings", KEY_ALIAS="ai_cloud_api_key_v1";
     private volatile boolean running;
     private ServerSocket server;
+
     @Override public void onCreate(){
         super.onCreate();
         if(Build.VERSION.SDK_INT>=26){
@@ -35,9 +38,9 @@ public class AiCloudService extends Service {
             if(manager!=null)manager.createNotificationChannel(channel);
         }
         Notification notification=new Notification.Builder(this,"ai_cloud_bridge")
-            .setContentTitle("AI Cloud is active").setContentText("Streaming bridge ready for Simple on port "+PORT)
+            .setContentTitle("AI Cloud is active").setContentText("Simple tool bridge ready on port "+PORT)
             .setSmallIcon(android.R.drawable.stat_notify_sync).setOngoing(true).build();
-        startForeground(8765,notification);
+        startForeground(8766,notification);
     }
     @Override public int onStartCommand(Intent intent,int flags,int startId){
         if(!running){running=true;new Thread(this::serve,"AI-Cloud-Bridge").start();}
@@ -62,14 +65,14 @@ public class AiCloudService extends Service {
     }
     private void handle(Socket socket){
         try(Socket client=socket){
-            client.setSoTimeout(120000);InputStream in=client.getInputStream();OutputStream out=client.getOutputStream();
-            String request=readLine(in);if(request.isEmpty())return;String[] parts=request.split(" ");
-            String method=parts[0],path=parts.length>1?parts[1]:"";int length=0;String h;
+            client.setSoTimeout(180000);InputStream in=client.getInputStream();OutputStream out=client.getOutputStream();
+            String request=readLine(in);if(request.isEmpty())return;String[] parts=request.split(" ");String method=parts[0],path=parts.length>1?parts[1]:"";int length=0;String h;
             while(!(h=readLine(in)).isEmpty()){int colon=h.indexOf(':');if(colon>0&&h.substring(0,colon).trim().equalsIgnoreCase("Content-Length"))length=Integer.parseInt(h.substring(colon+1).trim());}
             SharedPreferences prefs=getSharedPreferences(PREFS,MODE_PRIVATE);
             if("GET".equals(method)&&"/status".equals(path)){
                 JSONObject s=new JSONObject();s.put("active",prefs.getBoolean("active",false));s.put("provider",prefs.getString("provider",""));s.put("model",prefs.getString("model",""));s.put("port",PORT);
-                respond(out,200,"OK",s.toString());return;
+                boolean connected=false;try{connected=!discoverMcpTools().isEmpty();}catch(Exception ignored){}
+                s.put("mcpConnected",connected);respond(out,200,"OK",s.toString());return;
             }
             if(!"POST".equals(method)||!"/v1/chat/completions".equals(path)){respond(out,404,"Not Found","{\"error\":\"Unknown AI Cloud endpoint\"}");return;}
             if(length<1||length>1048576){respond(out,400,"Bad Request","{\"error\":\"Invalid request body\"}");return;}
@@ -78,42 +81,93 @@ public class AiCloudService extends Service {
             String base=prefs.getString("endpoint","").trim().replaceAll("/+$",""),model=prefs.getString("model","");
             String key=decryptKey(prefs.getString("encrypted_key",""));
             if(base.isEmpty()||model.isEmpty()){respond(out,503,"Service Unavailable","{\"error\":\"Provider configuration incomplete\"}");return;}
-            String target=base.endsWith("/chat/completions")?base:(base.endsWith("/v1")?base+"/chat/completions":base+"/v1/chat/completions");
-            body.put("model",model);body.put("stream",true);
-            HttpURLConnection upstream=(HttpURLConnection)new URL(target).openConnection();
-            upstream.setRequestMethod("POST");upstream.setConnectTimeout(15000);upstream.setReadTimeout(120000);upstream.setDoOutput(true);
-            upstream.setRequestProperty("Content-Type","application/json");upstream.setRequestProperty("Accept","text/event-stream");
-            if(!key.isEmpty())upstream.setRequestProperty("Authorization","Bearer "+key);
-            try(OutputStream o=upstream.getOutputStream()){o.write(body.toString().getBytes(StandardCharsets.UTF_8));}
-            int code=upstream.getResponseCode();
-            if(code<200||code>=300){
-                InputStream err=upstream.getErrorStream();ByteArrayOutputStream b=new ByteArrayOutputStream();
-                if(err!=null){byte[] buf=new byte[1024];int n;while((n=err.read(buf))>0)b.write(buf,0,n);}
-                respond(out,502,"Bad Gateway",new JSONObject().put("error","Provider HTTP "+code+": "+b.toString("UTF-8")).toString());upstream.disconnect();return;
-            }
-            out.write("HTTP/1.1 200 OK\r\nContent-Type: text/event-stream; charset=utf-8\r\nCache-Control: no-cache\r\nConnection: close\r\n\r\n".getBytes(StandardCharsets.US_ASCII));out.flush();
-            try(BufferedReader reader=new BufferedReader(new InputStreamReader(upstream.getInputStream(),StandardCharsets.UTF_8))){
-                String line;while((line=reader.readLine())!=null){
-                    if(!line.startsWith("data:"))continue;String data=line.substring(5).trim();if("[DONE]".equals(data))break;
-                    try{
-                        JSONObject event=new JSONObject(data);JSONArray choices=event.optJSONArray("choices");if(choices==null||choices.length()==0)continue;
-                        JSONObject delta=choices.getJSONObject(0).optJSONObject("delta");if(delta==null)continue;
-                        String token=delta.optString("content","");if(token.isEmpty())continue;
-                        JSONObject chunk=new JSONObject().put("choices",new JSONArray().put(new JSONObject().put("delta",new JSONObject().put("content",token))));
-                        out.write(("data: "+chunk.toString()+"\n\n").getBytes(StandardCharsets.UTF_8));out.flush();
-                    }catch(Exception ignored){}
+            JSONArray messages=body.optJSONArray("messages");if(messages==null)messages=new JSONArray();
+            JSONArray tools=new JSONArray();String mcpError="";
+            try{tools=discoverMcpTools();}catch(Exception e){mcpError=e.getMessage()==null?"Simple MCP unavailable":e.getMessage();}
+            JSONArray openAiTools=toOpenAiTools(tools);
+            if(openAiTools.length()>0)body.put("tools",openAiTools).put("tool_choice","auto");
+            body.put("model",model).put("stream",false);
+            String answer="";
+            for(int round=0;round<5;round++){
+                JSONObject completion=providerRequest(base,key,body);
+                JSONObject choice=completion.optJSONArray("choices").optJSONObject(0);
+                if(choice==null)throw new IOException("Provider returned no choices.");
+                JSONObject assistant=choice.optJSONObject("message");if(assistant==null)throw new IOException("Provider response had no message.");
+                JSONArray calls=assistant.optJSONArray("tool_calls");
+                if(calls==null||calls.length()==0){answer=assistant.optString("content","");break;}
+                messages.put(assistant);
+                for(int i=0;i<calls.length();i++){
+                    JSONObject call=calls.getJSONObject(i);String callId=call.optString("id","");
+                    JSONObject fn=call.optJSONObject("function");if(fn==null)continue;
+                    String toolName=fn.optString("name","");JSONObject args;
+                    try{args=new JSONObject(fn.optString("arguments","{}"));}catch(Exception bad){args=new JSONObject();}
+                    String result;
+                    try{result=callMcpTool(toolName,args);}catch(Exception e){result="Tool error: "+(e.getMessage()==null?"MCP call failed":e.getMessage());}
+                    messages.put(new JSONObject().put("role","tool").put("tool_call_id",callId).put("content",result));
                 }
+                body.put("messages",messages);
+                if(round==4)throw new IOException("Tool-call limit reached. Ask the AI to finish with the results it has.");
             }
-            out.write("data: [DONE]\n\n".getBytes(StandardCharsets.UTF_8));out.flush();upstream.disconnect();
-        }catch(Exception ignored){}
+            if(answer.isEmpty())answer=mcpError.isEmpty()?"(No text response)":"(Simple MCP is unavailable: "+mcpError+". Start it in Simple with 'simple mcp start'.)";
+            writeSse(out,answer);
+        }catch(Exception e){try{OutputStream out=socket.getOutputStream();respond(out,502,"Bad Gateway",new JSONObject().put("error",e.getMessage()==null?"AI Cloud request failed":e.getMessage()).toString());}catch(Exception ignored){}}
+    }
+    private JSONObject providerRequest(String base,String key,JSONObject body)throws Exception{
+        String target=base.endsWith("/chat/completions")?base:(base.endsWith("/v1")?base+"/chat/completions":base+"/v1/chat/completions");
+        HttpURLConnection c=(HttpURLConnection)new URL(target).openConnection();c.setRequestMethod("POST");c.setConnectTimeout(15000);c.setReadTimeout(120000);c.setDoOutput(true);
+        c.setRequestProperty("Content-Type","application/json");if(!key.isEmpty())c.setRequestProperty("Authorization","Bearer "+key);
+        try(OutputStream out=c.getOutputStream()){out.write(body.toString().getBytes(StandardCharsets.UTF_8));}
+        int code=c.getResponseCode();InputStream stream=code>=200&&code<300?c.getInputStream():c.getErrorStream();ByteArrayOutputStream bytes=new ByteArrayOutputStream();
+        if(stream!=null){try(InputStream src=stream){byte[] buf=new byte[4096];int n;while((n=src.read(buf))>0)bytes.write(buf,0,n);}}
+        c.disconnect();String response=bytes.toString("UTF-8");if(code<200||code>=300)throw new IOException("Provider HTTP "+code+": "+response);
+        return new JSONObject(response);
+    }
+    private String getMcpToken()throws Exception{
+        HttpURLConnection c=(HttpURLConnection)new URL(MCP_BASE+"/mcp/token").openConnection();c.setConnectTimeout(1800);c.setReadTimeout(1800);
+        try(InputStream in=c.getInputStream()){ByteArrayOutputStream b=new ByteArrayOutputStream();byte[] buf=new byte[1024];int n;while((n=in.read(buf))>0)b.write(buf,0,n);return new JSONObject(b.toString("UTF-8")).getString("token");}
+        finally{c.disconnect();}
+    }
+    private JSONObject mcpRequest(String token,String method,JSONObject params)throws Exception{
+        JSONObject req=new JSONObject().put("jsonrpc","2.0").put("id",System.nanoTime()).put("method",method);if(params!=null)req.put("params",params);
+        HttpURLConnection c=(HttpURLConnection)new URL(MCP_BASE+"/mcp").openConnection();c.setRequestMethod("POST");c.setConnectTimeout(3000);c.setReadTimeout(15000);c.setDoOutput(true);
+        c.setRequestProperty("Content-Type","application/json");c.setRequestProperty("Authorization","Bearer "+token);
+        byte[] data=req.toString().getBytes(StandardCharsets.UTF_8);c.setFixedLengthStreamingMode(data.length);try(OutputStream out=c.getOutputStream()){out.write(data);}
+        int code=c.getResponseCode();InputStream stream=code>=200&&code<300?c.getInputStream():c.getErrorStream();ByteArrayOutputStream b=new ByteArrayOutputStream();
+        if(stream!=null){try(InputStream src=stream){byte[] buf=new byte[2048];int n;while((n=src.read(buf))>0)b.write(buf,0,n);}}
+        c.disconnect();if(code<200||code>=300)throw new IOException("Simple MCP HTTP "+code+": "+b.toString("UTF-8"));
+        JSONObject response=new JSONObject(b.toString("UTF-8"));if(response.has("error"))throw new IOException(response.getJSONObject("error").optString("message","MCP error"));
+        return response.optJSONObject("result")==null?new JSONObject():response.getJSONObject("result");
+    }
+    private JSONArray discoverMcpTools()throws Exception{
+        String token=getMcpToken();mcpRequest(token,"initialize",new JSONObject().put("protocolVersion","2025-03-26").put("capabilities",new JSONObject()).put("clientInfo",new JSONObject().put("name","AI Cloud").put("version","1.0.2")));
+        JSONObject listed=mcpRequest(token,"tools/list",new JSONObject());JSONArray tools=listed.optJSONArray("tools");return tools==null?new JSONArray():tools;
+    }
+    private JSONArray toOpenAiTools(JSONArray mcpTools)throws Exception{
+        JSONArray result=new JSONArray();for(int i=0;i<mcpTools.length();i++){
+            JSONObject t=mcpTools.getJSONObject(i);String name=t.optString("name","");if(name.isEmpty())continue;
+            JSONObject fn=new JSONObject().put("name",name).put("description",t.optString("description","Simple tool")).put("parameters",t.optJSONObject("inputSchema")==null?new JSONObject().put("type","object").put("properties",new JSONObject()):t.getJSONObject("inputSchema"));
+            result.put(new JSONObject().put("type","function").put("function",fn));
+        }return result;
+    }
+    private String callMcpTool(String name,JSONObject args)throws Exception{
+        String token=getMcpToken();JSONObject result=mcpRequest(token,"tools/call",new JSONObject().put("name",name).put("arguments",args));
+        JSONArray content=result.optJSONArray("content");StringBuilder text=new StringBuilder();
+        if(content!=null)for(int i=0;i<content.length();i++){JSONObject item=content.optJSONObject(i);if(item!=null&&"text".equals(item.optString("type")))text.append(item.optString("text")).append("\n");}
+        if(result.optBoolean("isError",false))return "Tool returned an error: "+text.toString().trim();
+        return text.length()==0?result.toString():text.toString().trim();
+    }
+    private void writeSse(OutputStream out,String answer)throws Exception{
+        out.write("HTTP/1.1 200 OK\r\nContent-Type: text/event-stream; charset=utf-8\r\nCache-Control: no-cache\r\nConnection: close\r\n\r\n".getBytes(StandardCharsets.US_ASCII));out.flush();
+        // Small text chunks preserve the streaming response contract after any MCP tool round-trips.
+        for(int i=0;i<answer.length();i+=24){String part=answer.substring(i,Math.min(answer.length(),i+24));
+            JSONObject chunk=new JSONObject().put("choices",new JSONArray().put(new JSONObject().put("delta",new JSONObject().put("content",part))));
+            out.write(("data: "+chunk.toString()+"\n\n").getBytes(StandardCharsets.UTF_8));out.flush();}
+        out.write("data: [DONE]\n\n".getBytes(StandardCharsets.UTF_8));out.flush();
     }
     private SecretKey getOrCreateKey()throws Exception{
-        KeyStore ks=KeyStore.getInstance("AndroidKeyStore");ks.load(null);
-        if(ks.containsAlias(KEY_ALIAS))return(SecretKey)ks.getKey(KEY_ALIAS,null);
+        KeyStore ks=KeyStore.getInstance("AndroidKeyStore");ks.load(null);if(ks.containsAlias(KEY_ALIAS))return(SecretKey)ks.getKey(KEY_ALIAS,null);
         KeyGenerator g=KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES,"AndroidKeyStore");
-        g.init(new KeyGenParameterSpec.Builder(KEY_ALIAS,KeyProperties.PURPOSE_ENCRYPT|KeyProperties.PURPOSE_DECRYPT)
-            .setBlockModes(KeyProperties.BLOCK_MODE_GCM).setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE).setRandomizedEncryptionRequired(true).build());
-        return g.generateKey();
+        g.init(new KeyGenParameterSpec.Builder(KEY_ALIAS,KeyProperties.PURPOSE_ENCRYPT|KeyProperties.PURPOSE_DECRYPT).setBlockModes(KeyProperties.BLOCK_MODE_GCM).setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE).setRandomizedEncryptionRequired(true).build());return g.generateKey();
     }
     private String decryptKey(String stored)throws Exception{
         if(stored==null||stored.isEmpty())return"";String[] p=stored.split(":",2);Cipher c=Cipher.getInstance("AES/GCM/NoPadding");
