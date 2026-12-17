@@ -14,6 +14,10 @@ import android.net.Uri;
 import android.webkit.WebView;
 import android.webkit.WebSettings;
 import android.webkit.WebViewClient;
+import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceError;
+import android.webkit.CookieManager;
+import android.webkit.WebStorage;
 import android.net.wifi.WifiManager;
 import android.os.Build;
 import org.json.*;
@@ -35,6 +39,10 @@ public class MainActivity extends Activity {
     private String vectorIp = "";
     private Dialog webDialog;
     private WebView webView;
+    private WebView browserSessionView;
+    private boolean browserRestorePending = false;
+    private boolean restoringSessionPage = false;
+    private int browserRestoreScrollY = 0;
     private final ArrayDeque<String> scriptStack = new ArrayDeque<>();
     private BroadcastReceiver mcpCommandReceiver;
     public static volatile boolean commandReceiverReady = false;
@@ -58,6 +66,7 @@ public class MainActivity extends Activity {
         line("Simple Android runtime " + profile.optString("profileVersion","1.0") + " loaded.");
         line("Profile source: Simple " + profile.optString("sourceVersion","unknown"));
         line("Type: simple help");
+        restoreBrowserSession();
 
         mcpCommandReceiver = new BroadcastReceiver() {
             @Override public void onReceive(Context context, Intent intent) {
@@ -72,6 +81,14 @@ public class MainActivity extends Activity {
         if (Build.VERSION.SDK_INT >= 33) registerReceiver(mcpCommandReceiver, mcpFilter, Context.RECEIVER_NOT_EXPORTED);
         else registerReceiver(mcpCommandReceiver, mcpFilter);
         commandReceiverReady = true;
+    }
+
+    @Override protected void onPause() {
+        saveBrowserSession();
+        if (webView != null) {
+            try { CookieManager.getInstance().flush(); } catch (Exception ignored) {}
+        }
+        super.onPause();
     }
 
     @Override protected void onDestroy() {
@@ -346,6 +363,9 @@ public class MainActivity extends Activity {
             case "vector-ip": vectorIp=m.group(1).trim(); getPreferences(0).edit().putString("vector_ip",vectorIp).apply(); line("Vector IP: "+vectorIp); break;
             case "open-window": openWindow(m.group(1)); break;
             case "open-browser": openBrowserTarget(m.group(1)); break;
+            case "browser-session-setting": setBrowserSession(m.group(1)); break;
+            case "browser-session-clear": forgetBrowserTab(); break;
+            case "browser-session-status": showBrowserSessionStatus(); break;
             case "create-html": createHtmlPage(m.group(1),m.group(2)); break;
             case "run-file": runFile(m.group(1)); break;
             case "make-game": makeGame(m.group(1),m.group(2)); break;
@@ -537,13 +557,38 @@ public class MainActivity extends Activity {
         Button go=new Button(this);go.setText("GO");toolbar.addView(go,new LinearLayout.LayoutParams(54,48));
         Button close=new Button(this);close.setText("×");toolbar.addView(close,new LinearLayout.LayoutParams(42,48));
         root.addView(toolbar,new LinearLayout.LayoutParams(-1,-2));
-        WebView view=new WebView(this);webView=view;
-        WebSettings settings=view.getSettings();settings.setJavaScriptEnabled(true);settings.setDomStorageEnabled(true);settings.setAllowFileAccess(true);settings.setAllowContentAccess(true);
+        WebView view=new WebView(this);webView=view;browserSessionView=view;
+        WebSettings settings=view.getSettings();settings.setJavaScriptEnabled(true);settings.setDomStorageEnabled(true);settings.setAllowFileAccess(true);settings.setAllowContentAccess(true);settings.setDatabaseEnabled(true);
+        CookieManager.getInstance().setAcceptCookie(true);
         view.setWebViewClient(new WebViewClient(){
             @Override public boolean shouldOverrideUrlLoading(WebView v,String next) {
                 return !(next.startsWith("http://")||next.startsWith("https://")||next.startsWith("file://")||next.startsWith("content://")||next.startsWith("about:"));
             }
-            @Override public void onPageFinished(WebView v,String current) { if(current!=null&&!current.equals("about:blank"))address.setText(current); }
+            @Override public void onPageFinished(WebView v,String current) {
+                if(current!=null&&!current.equals("about:blank")) {
+                    address.setText(current);
+                    if(browserRestorePending) {
+                        final int savedY=browserRestoreScrollY;
+                        v.post(()->v.scrollTo(0,savedY));
+                        browserRestorePending=false;
+                        restoringSessionPage=false;
+                    }
+                    saveBrowserSessionUrl(current);
+                }
+            }
+            @Override public void onReceivedError(WebView v,WebResourceRequest request,WebResourceError error) {
+                super.onReceivedError(v,request,error);
+                if(request!=null&&request.isForMainFrame()&&restoringSessionPage) {
+                    restoringSessionPage=false;
+                    browserRestorePending=false;
+                    forgetBrowserTab();
+                    v.post(()->{
+                        address.setText("simple://home");
+                        v.loadDataWithBaseURL("https://simple.local/",SIMPLE_HOME_HTML,"text/html","UTF-8",null);
+                        line("Saved browser page could not be restored. Simple opened its home page instead.");
+                    });
+                }
+            }
         });
         root.addView(view,new LinearLayout.LayoutParams(-1,0,1));
         webDialog=new Dialog(this);webDialog.setContentView(root);webDialog.show();webDialog.getWindow().setLayout(ViewGroup.LayoutParams.MATCH_PARENT,ViewGroup.LayoutParams.MATCH_PARENT);
@@ -566,10 +611,65 @@ public class MainActivity extends Activity {
         go.setOnClickListener(v->navigate.run());
         address.setOnEditorActionListener((v,a,e)->{navigate.run();return true;});
         close.setOnClickListener(v->webDialog.dismiss());
-        webDialog.setOnDismissListener(d->{if(webView==view)webView=null;webDialog=null;});
+        webDialog.setOnDismissListener(d->{
+            if(browserSessionView==view)saveBrowserSession();
+            if(webView==view)webView=null;
+            if(browserSessionView==view)browserSessionView=null;
+            webDialog=null;
+        });
         if(html!=null)view.loadDataWithBaseURL("https://simple.local/",html,"text/html","UTF-8",null);
         else if(url==null)view.loadDataWithBaseURL("https://simple.local/",SIMPLE_HOME_HTML,"text/html","UTF-8",null);
-        else view.loadUrl(url);
+        else {
+            if(browserRestorePending) restoringSessionPage=true;
+            if(url.equals("simple://home"))view.loadDataWithBaseURL("https://simple.local/",SIMPLE_HOME_HTML,"text/html","UTF-8",null);
+            else view.loadUrl(url);
+        }
+    }
+
+    private void restoreBrowserSession() {
+        android.content.SharedPreferences prefs=getPreferences(0);
+        if(!prefs.getBoolean("browser_restore_enabled",true))return;
+        String saved=prefs.getString("browser_last_url","");
+        if(saved==null||saved.trim().isEmpty())return;
+        browserRestoreScrollY=Math.max(0,prefs.getInt("browser_scroll_y",0));
+        browserRestorePending=true;
+        line("Restoring your last Simple Browser tab...");
+        showBrowser(saved,null,"Simple Browser · restored tab");
+    }
+
+    private void saveBrowserSessionUrl(String url) {
+        if(!getPreferences(0).getBoolean("browser_restore_enabled",true))return;
+        if(url==null||url.trim().isEmpty()||url.equals("about:blank"))return;
+        getPreferences(0).edit().putString("browser_last_url",url).apply();
+    }
+
+    private void saveBrowserSession() {
+        if(!getPreferences(0).getBoolean("browser_restore_enabled",true)||browserSessionView==null)return;
+        try {
+            String current=browserSessionView.getUrl();
+            saveBrowserSessionUrl(current);
+            getPreferences(0).edit().putInt("browser_scroll_y",Math.max(0,browserSessionView.getScrollY())).apply();
+        } catch(Exception ignored) {}
+    }
+
+    private void setBrowserSession(String setting) {
+        boolean enabled="on".equalsIgnoreCase(setting);
+        android.content.SharedPreferences.Editor edit=getPreferences(0).edit().putBoolean("browser_restore_enabled",enabled);
+        if(!enabled)edit.remove("browser_last_url").remove("browser_scroll_y");
+        edit.apply();
+        line(enabled?"Simple will save and restore your last browser tab.":"Browser tab restore is off; the saved tab was forgotten.");
+    }
+
+    private void forgetBrowserTab() {
+        getPreferences(0).edit().remove("browser_last_url").remove("browser_scroll_y").apply();
+        line("Saved browser tab cleared. Website cookies and site storage were kept.");
+    }
+
+    private void showBrowserSessionStatus() {
+        android.content.SharedPreferences prefs=getPreferences(0);
+        line("Browser restore: "+(prefs.getBoolean("browser_restore_enabled",true)?"ON":"OFF"));
+        String saved=prefs.getString("browser_last_url","");
+        line(saved==null||saved.isEmpty()?"Saved tab: none":"Saved tab: "+saved);
     }
 
     private void showHtml(String html,String title,boolean game) {
