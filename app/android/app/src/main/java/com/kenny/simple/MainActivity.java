@@ -415,7 +415,12 @@ public class MainActivity extends Activity {
         Runnable navigate=()->{
             String entered=address.getText().toString().trim();if(entered.isEmpty())return;
             if(entered.equals("simple://home")){address.setText("simple://home");view.loadDataWithBaseURL("https://simple.local/",SIMPLE_HOME_HTML,"text/html","UTF-8",null);return;}
-            if(!entered.matches("(?i)^[a-z][a-z0-9+.-]*://.*"))entered="https://"+entered;
+            if(!entered.matches("(?i)^[a-z][a-z0-9+.-]*://.*")) {
+                File local=resolvePath(entered);
+                if(local!=null&&local.isFile()&&(local.getName().toLowerCase(Locale.ROOT).endsWith(".html")||local.getName().toLowerCase(Locale.ROOT).endsWith(".htm"))) {
+                    try { entered=Uri.fromFile(local).toString(); } catch(Exception ignored) {}
+                } else entered="https://"+entered;
+            }
             if(entered.startsWith("http://")||entered.startsWith("https://")||entered.startsWith("file://")||entered.startsWith("content://"))view.loadUrl(entered);
             else error("Simple Browser supports web URLs and local HTML files.");
         };
@@ -539,9 +544,7 @@ public class MainActivity extends Activity {
         Uri uri=data.getData();
         if(requestCode==PICK_HTML) {
             try{getContentResolver().takePersistableUriPermission(uri,Intent.FLAG_GRANT_READ_URI_PERMISSION);}catch(Exception ignored){}
-            LinearLayout box=new LinearLayout(this);box.setOrientation(1);TextView bar=new TextView(this);bar.setText("Simple Localhost · selected HTML");bar.setTextColor(Color.WHITE);bar.setPadding(12,8,12,8);bar.setBackgroundColor(Color.rgb(7,27,18));box.addView(bar);
-            WebView w=new WebView(this);w.getSettings().setJavaScriptEnabled(true);w.setWebViewClient(new WebViewClient());box.addView(w,new LinearLayout.LayoutParams(-1,0,1));
-            webView=w;webDialog=new Dialog(this);webDialog.setContentView(box);webDialog.show();webDialog.getWindow().setLayout(-1,-1);w.loadUrl(uri.toString());
+            showUrl(uri.toString(),"Simple Browser · selected HTML");
         } else if(requestCode==PICK_TEXT) {
             try{BufferedReader r=new BufferedReader(new InputStreamReader(getContentResolver().openInputStream(uri),"UTF-8"));String x;while((x=r.readLine())!=null)line(x);r.close();}catch(Exception e){error("Could not read selected text file.");}
         }
