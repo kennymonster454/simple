@@ -71,7 +71,7 @@ public class AiCloudService extends Service {
             SharedPreferences prefs=getSharedPreferences(PREFS,MODE_PRIVATE);
             if("GET".equals(method)&&"/status".equals(path)){
                 JSONObject s=new JSONObject();s.put("active",prefs.getBoolean("active",false));s.put("provider",prefs.getString("provider",""));s.put("model",prefs.getString("model",""));s.put("port",PORT);
-                boolean connected=false;try{connected=!discoverMcpTools().isEmpty();}catch(Exception ignored){}
+                boolean connected=false;try{connected=discoverMcpTools().length()>0;}catch(Exception ignored){}
                 s.put("mcpConnected",connected);respond(out,200,"OK",s.toString());return;
             }
             if(!"POST".equals(method)||!"/v1/chat/completions".equals(path)){respond(out,404,"Not Found","{\"error\":\"Unknown AI Cloud endpoint\"}");return;}
