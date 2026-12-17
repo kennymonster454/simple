@@ -2,9 +2,9 @@
   "format": "SIMPLE_PROFILE",
   "formatVersion": 1,
   "name": "Simple",
-  "sourceVersion": "3.7.0",
-  "profileVersion": "1.0.4",
-  "description": "Simple Android-readable profile. Profile version 1.0.4 adds the Timeline 100 command as a shortcut to the existing profile timeline; simple update installs this profile without reinstalling the APK.",
+  "sourceVersion": "3.7.1",
+  "profileVersion": "1.0.5",
+  "description": "Simple Android-native profile. Version 1.0.5 restores the original PowerShell Simple profile history by converting historical versions into native Simple Profiles, so simple update timeline can browse and restore the original project history.",
   "aliases": {
     "shwo": "show",
     "sho": "show",
@@ -401,6 +401,14 @@
         "windows"
       ],
       "description": "Recognizes 'timeline 100' and opens the existing Simple profile timeline using the current timeline action."
+    },
+    {
+      "id": "legacy-powershell-timeline",
+      "platforms": [
+        "android",
+        "windows"
+      ],
+      "description": "Loads the original Microsoft.PowerShell_profile.ps1 commit history and converts a selected historical version into a native Simple Profile before restoring it."
     }
   ],
   "platformNotes": {
