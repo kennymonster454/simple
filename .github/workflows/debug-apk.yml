@@ -35,25 +35,25 @@ jobs:
       - name: Verify and name APK
         run: |
           mkdir -p apk-output
-          cp app/android/app/build/outputs/apk/debug/app-debug.apk apk-output/Simple-Android-2.1.4-debug.apk
-          test -s apk-output/Simple-Android-2.1.3-debug.apk
+          cp app/android/app/build/outputs/apk/debug/app-debug.apk apk-output/Simple-Android-2.1.5-debug.apk
+          test -s apk-output/Simple-Android-2.1.5-debug.apk
       - name: Upload installable APK
         uses: actions/upload-artifact@v4
         with:
-          name: Simple-Android-2.1.4-APK
-          path: apk-output/Simple-Android-2.1.3-debug.apk
+          name: Simple-Android-2.1.5-APK
+          path: apk-output/Simple-Android-2.1.5-debug.apk
           if-no-files-found: error
           retention-days: 30
       - name: Publish APK to GitHub Releases
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: simple-android-debug-v2.1.4
-          name: Simple Android v2.1.4 (Debug Test)
+          tag_name: simple-android-debug-v2.1.5
+          name: Simple Android v2.1.5 (Debug Test)
           body: |
             TEST BUILD ONLY — debug-signed with a runner-generated key.
             This APK is not an update for an existing installation. Do not
             use it to replace the signed production release. Production APKs
             are published by the separate persistent-signing release workflow.
-          files: apk-output/Simple-Android-2.1.3-debug.apk
+          files: apk-output/Simple-Android-2.1.5-debug.apk
           prerelease: true
           make_latest: false
