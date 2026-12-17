@@ -10,5 +10,21 @@ android {
         versionCode 1
         versionName '1.0.0'
     }
-    buildTypes { release { minifyEnabled false } }
+    signingConfigs {
+        release {
+            def ksPath = System.getenv('AI_CLOUD_KEYSTORE_PATH')
+            if (ksPath) {
+                storeFile file(ksPath)
+                storePassword System.getenv('AI_CLOUD_STORE_PASSWORD')
+                keyAlias System.getenv('AI_CLOUD_KEY_ALIAS')
+                keyPassword System.getenv('AI_CLOUD_KEY_PASSWORD')
+            }
+        }
+    }
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig signingConfigs.release
+        }
+    }
 }
