@@ -44,7 +44,7 @@ public final class SimpleProfileConverter {
         // interpreter, only actions represented in its PowerShell rules remain.
         // Very early profiles (before the English interpreter) retain the
         // complete native compatibility catalog rather than becoming unusable.
-        if (detectedActions.length() > 0) {
+        String lowerSource = source.toLowerCase(Locale.ROOT);\n        if (lowerSource.contains("simple print")) add(detectedActions, "print");\n        if (lowerSource.contains(".smp") || lowerSource.contains("simple run")) add(detectedActions, "run-file");\n        if (lowerSource.contains(".spe") || lowerSource.contains("make a game")) add(detectedActions, "make-game");\n        if (lowerSource.contains("localhost start")) add(detectedActions, "localhost");\n        if (lowerSource.contains("vector ip")) add(detectedActions, "vector-ip");\n        if (lowerSource.contains("updateurl") || lowerSource.contains("simple update")) add(detectedActions, "update");\n        if (lowerSource.contains("update timeline") || lowerSource.contains("historyurl")) add(detectedActions, "update-timeline");\n        if (lowerSource.contains("simple version") || lowerSource.contains("# version")) add(detectedActions, "version");\n\n        if (detectedActions.length() > 0) {
             JSONArray nativeCommands = converted.getJSONArray("commands");
             JSONArray historicalCommands = new JSONArray();
             for (int i = 0; i < nativeCommands.length(); i++) {
@@ -87,7 +87,7 @@ public final class SimpleProfileConverter {
         return version == null ? "unknown" : version.replaceAll("[^A-Za-z0-9._-]", "_");
     }
 
-    private static boolean contains(JSONArray values, String value) {
+    private static void add(JSONArray values, String value) throws Exception {\n        if (!contains(values, value)) values.put(value);\n    }\n\n    private static boolean contains(JSONArray values, String value) {
         for (int i = 0; i < values.length(); i++) {
             if (value.equals(values.optString(i))) return true;
         }
@@ -109,7 +109,7 @@ public final class SimpleProfileConverter {
         if (p.contains("show my folders") || p.contains("show folders")) return "list-folders";
         if (p.contains("show running programs") || p.contains("show my programs")) return "running-programs";
         if (p.contains("open in simple")) return "open-text";
-        if (p.contains("open window")) return "open-window";
+        if (p.contains("open window")) return "open-window";\n        if (p.contains("open ([a-z]:") || p.contains("open (.+)")) return "open-path";
         if (p.contains("go to")) return "go-to";
         if (p.contains("create a folder")) return "create-folder";
         if (p.contains("find a file")) return "find-file";
