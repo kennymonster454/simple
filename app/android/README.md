@@ -1,10 +1,17 @@
-# Simple Android
+# Simple Android 2.1.3
 
 The Android app is built by GitHub Actions from `app/android`.
 
-It provides an Android-native command interface for basic Simple commands. The
-existing `Microsoft.PowerShell_profile.ps1` remains the Windows PowerShell
-engine. Windows PowerShell 5.1 cannot run directly on Android, so Windows-only
-profile commands are not automatically available in this APK.
+The Android runtime loads the native `SIMPLE_PROFILE` file at
+`app/src/main/assets/simple-profile.sprof`. The original Windows
+`Microsoft.PowerShell_profile.ps1` remains the source of historical Simple
+versions. Running `simple update timeline` now reads that PowerShell profile's
+GitHub commit history. Choosing a historical entry downloads that exact
+PowerShell profile and converts its version metadata and supported English
+command patterns into a native Simple Profile. Android never executes
+PowerShell code.
 
-Build output: `app/android/app/build/outputs/apk/release/app-release-unsigned.apk`.
+A restore creates a backup of the currently installed profile. Run
+`simple update` to return to the latest Android Simple Profile.
+
+Build output: `app/build/outputs/apk/release/app-release.apk`.
