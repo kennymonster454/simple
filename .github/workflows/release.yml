@@ -56,18 +56,18 @@ jobs:
       - name: Name and verify APK
         run: |
           mkdir -p release
-          cp app/android/app/build/outputs/apk/release/app-release.apk release/Simple-Android-2.1.5.apk
-          test -s release/Simple-Android-2.1.5.apk
-          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose release/Simple-Android-2.1.5.apk
-          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --print-certs release/Simple-Android-2.1.5.apk
+          cp app/android/app/build/outputs/apk/release/app-release.apk release/Simple-Android-2.1.6.apk
+          test -s release/Simple-Android-2.1.6.apk
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose release/Simple-Android-2.1.6.apk
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --print-certs release/Simple-Android-2.1.6.apk
       - name: Publish Android APK
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: simple-android-v2.1.5
-          name: Simple Android v2.1.5
+          tag_name: simple-android-v2.1.6
+          name: Simple Android v2.1.6
           body: |
-            Simple Android v2.1.5. The app-readable Simple Profile is version 2.1.5.
+            Simple Android v2.1.6. The app-readable Simple Profile is version 2.1.6.
             This APK is signed with the persistent Simple release key so later
             releases signed with the same key can install as updates and retain app data.
-          files: release/Simple-Android-2.1.5.apk
+          files: release/Simple-Android-2.1.6.apk
           make_latest: true
