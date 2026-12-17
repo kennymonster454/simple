@@ -101,6 +101,12 @@ public class SimpleMcpService extends Service {
                     if (key.equals("authorization")) auth = value;
                 }
             }
+            // Local Termux bootstrap: exposes the MCP bearer token only over the loopback-bound server.
+            // Keep this endpoint on 127.0.0.1; never bind this service to a LAN interface.
+            if (request.startsWith("GET /mcp/token ")) {
+                writeHttp(socket, 200, new JSONObject().put("token", token));
+                return;
+            }
             if (!auth.equals("Bearer " + token)) { writeHttp(socket, 401, new JSONObject().put("error", "Unauthorized")); return; }
             byte[] body = new byte[contentLength];
             int offset = 0;
