@@ -2,6 +2,8 @@ package com.kenny.aicloud;
 
 import android.app.Activity;
 import android.os.Bundle;
+import android.content.Intent;
+import android.os.Build;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.security.keystore.KeyGenParameterSpec;
@@ -40,6 +42,7 @@ public class MainActivity extends Activity {
         prefs = getSharedPreferences(PREFS, MODE_PRIVATE);
         buildUi();
         loadSettings();
+        if (active) startBridge();
     }
 
     private int dp(int value) {
@@ -203,9 +206,18 @@ public class MainActivity extends Activity {
             activeStatus.setText("ACTIVE · " + selected + " · " + chosenModel);
             activeStatus.setTextColor(Color.rgb(134,239,172));
             append("AI Cloud activated: " + selected + " / " + chosenModel + "\n");
+            startBridge();
         } catch (Exception e) {
             status("Could not securely save the API key: " + e.getMessage());
         }
+    }
+
+    private void startBridge() {
+        try {
+            Intent intent = new Intent(this, AiCloudService.class);
+            if (Build.VERSION.SDK_INT >= 26) startForegroundService(intent); else startService(intent);
+            append("Local streaming bridge: http://127.0.0.1:8765\n");
+        } catch (Exception e) { status("Could not start local bridge: " + e.getMessage()); }
     }
 
     private void status(String value) {

@@ -106,6 +106,11 @@ public class MainActivity extends Activity {
     private LinearLayout screenHost;
     private Button simpleTab;
     private Button geminiTab;
+    private TextView aiStatus;
+    private TextView aiChatLog;
+    private EditText aiMessage;
+    private final JSONArray aiMessages = new JSONArray();
+    private volatile boolean aiRequestRunning = false;
 
     private void buildUi() {
         LinearLayout root = new LinearLayout(this);
@@ -197,25 +202,33 @@ public class MainActivity extends Activity {
         subtitleParams.bottomMargin = 18;
         aiScreen.addView(aiSubtitle,subtitleParams);
 
-        TextView status = new TextView(this);
-        status.setText("AI provider not connected");
-        status.setTextColor(Color.rgb(253,230,138));
-        status.setTextSize(16);
-        status.setTypeface(Typeface.DEFAULT,Typeface.BOLD);
-        aiScreen.addView(status);
+        aiStatus = new TextView(this);
+        aiStatus.setText("Checking AI Cloud...");
+        aiStatus.setTextColor(Color.rgb(253,230,138));
+        aiStatus.setTextSize(14);
+        aiStatus.setTypeface(Typeface.DEFAULT,Typeface.BOLD);
+        aiScreen.addView(aiStatus);
+        ScrollView aiScroll = new ScrollView(this);
+        aiChatLog = new TextView(this);
+        aiChatLog.setText("Activate AI Cloud, then chat here.\n");
+        aiChatLog.setTextColor(Color.rgb(225,245,230));
+        aiChatLog.setTextSize(14);
+        aiChatLog.setPadding(12,12,12,12);
+        aiChatLog.setBackgroundColor(Color.rgb(16,43,29));
+        aiScroll.addView(aiChatLog);
+        LinearLayout.LayoutParams aiScrollParams = new LinearLayout.LayoutParams(-1,0,1);
+        aiScrollParams.topMargin = 12; aiScrollParams.bottomMargin = 10;
+        aiScreen.addView(aiScroll,aiScrollParams);
+        aiMessage = new EditText(this);
+        aiMessage.setSingleLine(false); aiMessage.setMinLines(1); aiMessage.setMaxLines(4);
+        aiMessage.setTextColor(Color.WHITE); aiMessage.setHintTextColor(Color.GRAY);
+        aiMessage.setHint("Message AI Cloud...");
+        aiScreen.addView(aiMessage,new LinearLayout.LayoutParams(-1,-2));
+        Button aiSend = new Button(this);
+        aiSend.setText("SEND"); aiScreen.addView(aiSend);
+        aiSend.setOnClickListener(v->sendAiMessage());
+        aiMessage.setOnEditorActionListener((v,action,event)->{sendAiMessage();return true;});
 
-        TextView explanation = new TextView(this);
-        explanation.setText("The Gemini tab UI is in place. Chat requests are not sent anywhere yet. A compatible AI provider must be configured before chat and MCP tool-calling can run.");
-        explanation.setTextColor(Color.rgb(225,245,230));
-        explanation.setTextSize(14);
-        explanation.setPadding(0,10,0,16);
-        aiScreen.addView(explanation);
-
-        TextView mcpStatus = new TextView(this);
-        mcpStatus.setText("Simple MCP: use the Simple tab to manage the local MCP server. AI-to-MCP execution is not enabled yet.");
-        mcpStatus.setTextColor(Color.LTGRAY);
-        mcpStatus.setTextSize(13);
-        aiScreen.addView(mcpStatus);
 
         screenHost.addView(commandScreen,new LinearLayout.LayoutParams(-1,-1));
         screenHost.addView(aiScreen,new LinearLayout.LayoutParams(-1,-1));
@@ -233,6 +246,80 @@ public class MainActivity extends Activity {
         aiScreen.setVisibility(showAi ? View.VISIBLE : View.GONE);
         simpleTab.setAlpha(showAi ? 0.65f : 1.0f);
         geminiTab.setAlpha(showAi ? 1.0f : 0.65f);
+        if (showAi) checkAiCloud();
+    }
+
+    private static final String AI_CLOUD_BASE = "http://127.0.0.1:8765";
+    private void checkAiCloud() {
+        new Thread(() -> {
+            HttpURLConnection connection = null;
+            try {
+                connection = (HttpURLConnection)new URL(AI_CLOUD_BASE + "/status").openConnection();
+                connection.setConnectTimeout(1800); connection.setReadTimeout(1800);
+                int code = connection.getResponseCode();
+                if (code != 200) throw new IOException("HTTP " + code);
+                ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+                try (InputStream in = connection.getInputStream()) {
+                    byte[] buffer = new byte[1024]; int count;
+                    while ((count=in.read(buffer))>0) bytes.write(buffer,0,count);
+                }
+                JSONObject status = new JSONObject(bytes.toString("UTF-8"));
+                boolean active = status.optBoolean("active",false);
+                String label = active ? "CONNECTED · " + status.optString("provider") + " · " + status.optString("model") : "AI Cloud found, but no provider is active.";
+                runOnUiThread(() -> { aiStatus.setText(label); aiStatus.setTextColor(active ? Color.rgb(134,239,172) : Color.rgb(253,230,138)); });
+            } catch (Exception e) {
+                runOnUiThread(() -> { aiStatus.setText("AI Cloud offline · Open AI Cloud and activate a provider."); aiStatus.setTextColor(Color.rgb(253,230,138)); });
+            } finally { if (connection != null) connection.disconnect(); }
+        }, "Simple-AICloud-Status").start();
+    }
+    private void sendAiMessage() {
+        final String prompt = aiMessage.getText().toString().trim();
+        if (prompt.isEmpty() || aiRequestRunning) return;
+        aiMessage.setText(""); aiRequestRunning = true;
+        try { aiMessages.put(new JSONObject().put("role","user").put("content",prompt)); }
+        catch (Exception e) { aiRequestRunning=false; return; }
+        aiChatLog.append("\nYou: " + prompt + "\nAI: ");
+        new Thread(() -> {
+            HttpURLConnection connection = null; StringBuilder answer = new StringBuilder();
+            try {
+                connection = (HttpURLConnection)new URL(AI_CLOUD_BASE + "/v1/chat/completions").openConnection();
+                connection.setRequestMethod("POST"); connection.setConnectTimeout(10000); connection.setReadTimeout(120000);
+                connection.setDoOutput(true); connection.setRequestProperty("Content-Type","application/json");
+                connection.setRequestProperty("Accept","text/event-stream");
+                JSONObject body = new JSONObject(); body.put("messages",new JSONArray(aiMessages.toString())); body.put("stream",true);
+                byte[] payload=body.toString().getBytes("UTF-8"); connection.setFixedLengthStreamingMode(payload.length);
+                try (OutputStream out=connection.getOutputStream()) { out.write(payload); }
+                int code=connection.getResponseCode();
+                if (code<200 || code>=300) {
+                    InputStream err=connection.getErrorStream(); ByteArrayOutputStream bytes=new ByteArrayOutputStream();
+                    if(err!=null){byte[] buffer=new byte[1024];int count;while((count=err.read(buffer))>0)bytes.write(buffer,0,count);}
+                    throw new IOException("AI Cloud HTTP "+code+": "+bytes.toString("UTF-8"));
+                }
+                try(BufferedReader reader=new BufferedReader(new InputStreamReader(connection.getInputStream(),"UTF-8"))){
+                    String line;
+                    while((line=reader.readLine())!=null){
+                        if(!line.startsWith("data:"))continue;
+                        String data=line.substring(5).trim(); if("[DONE]".equals(data))break;
+                        try{
+                            JSONObject event=new JSONObject(data); JSONArray choices=event.optJSONArray("choices");
+                            if(choices==null||choices.length()==0)continue;
+                            JSONObject delta=choices.getJSONObject(0).optJSONObject("delta"); if(delta==null)continue;
+                            String token=delta.optString("content","");
+                            if(!token.isEmpty()){answer.append(token);runOnUiThread(()->aiChatLog.append(token));}
+                        }catch(Exception ignored){}
+                    }
+                }
+                if(answer.length()==0)throw new IOException("AI Cloud returned an empty response.");
+                aiMessages.put(new JSONObject().put("role","assistant").put("content",answer.toString()));
+                runOnUiThread(()->aiChatLog.append("\n"));
+            }catch(Exception e){
+                final String message=e.getMessage()==null?"Connection failed":e.getMessage();
+                runOnUiThread(()->aiChatLog.append("\n[AI Cloud] "+message+"\n"));
+            }finally{
+                if(connection!=null)connection.disconnect(); aiRequestRunning=false;
+                runOnUiThread(this::checkAiCloud);
+            }
+        },"Simple-AICloud-Chat").start();
     }
 
     private void loadProfile() {
