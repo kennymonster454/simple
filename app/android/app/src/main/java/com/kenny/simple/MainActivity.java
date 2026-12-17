@@ -210,6 +210,8 @@ public class MainActivity extends Activity {
             }
             case "vector-ip": vectorIp=m.group(1).trim(); getPreferences(0).edit().putString("vector_ip",vectorIp).apply(); line("Vector IP: "+vectorIp); break;
             case "open-window": openWindow(m.group(1)); break;
+            case "open-browser": openBrowserTarget(m.group(1)); break;
+            case "create-html": createHtmlPage(m.group(1),m.group(2)); break;
             case "run-file": runFile(m.group(1)); break;
             case "make-game": makeGame(m.group(1),m.group(2)); break;
             case "update": {
@@ -356,18 +358,80 @@ public class MainActivity extends Activity {
         "const c=document.getElementById('game'),g=c.getContext('2d');let w,h,keys={},score=0,won=false,p={x:100,y:100},stars=[];function size(){w=c.width=innerWidth;h=c.height=innerHeight}addEventListener('resize',size);size();function reset(){score=0;won=false;p.x=w/2;p.y=h/2;stars=[];for(let i=0;i<8;i++)stars.push({x:30+Math.random()*Math.max(1,w-60),y:60+Math.random()*Math.max(1,h-100),got:false})}addEventListener('keydown',e=>{keys[e.key.toLowerCase()]=true;if(e.key.startsWith('Arrow'))e.preventDefault()});addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);document.querySelectorAll('[data-k]').forEach(b=>{let k=b.dataset.k;b.addEventListener('pointerdown',e=>{e.preventDefault();keys[k]=true});['pointerup','pointercancel','pointerleave'].forEach(n=>b.addEventListener(n,()=>keys[k]=false))});function dot(x,y,r,col){g.beginPath();g.arc(x,y,r,0,Math.PI*2);g.fillStyle=col;g.fill()}function frame(){g.fillStyle='"+(mode.equals("2.5D")?"#24434d":"#183b2b")+"';g.fillRect(0,0,w,h);g.strokeStyle='#ffffff18';for(let x=0;x<w;x+=50){g.beginPath();g.moveTo(x,0);g.lineTo(x,h);g.stroke()}for(let y=0;y<h;y+=50){g.beginPath();g.moveTo(0,y);g.lineTo(w,y);g.stroke()}if(!won){let dx=(keys.d||keys.arrowright?1:0)-(keys.a||keys.arrowleft?1:0),dy=(keys.s||keys.arrowdown?1:0)-(keys.w||keys.arrowup?1:0),m=Math.hypot(dx,dy)||1;p.x=Math.max(12,Math.min(w-12,p.x+dx/m*3));p.y=Math.max(12,Math.min(h-12,p.y+dy/m*3));stars.forEach(s=>{if(!s.got&&Math.hypot(s.x-p.x,s.y-p.y)<20){s.got=true;score++;document.getElementById('score').textContent='Stars: '+score+'/8';if(score===8){won=true;document.getElementById('win').style.display='flex'}}})}stars.forEach(s=>{if(!s.got)dot(s.x,s.y,8,'#ffe58a')});dot(p.x,p.y+4,14,'#0008');dot(p.x,p.y,12,'#54d9e8');dot(p.x,p.y-3,5,'#e5fbff');requestAnimationFrame(frame)}reset();requestAnimationFrame(frame);</script></body></html>";
     }
 
-    private void openWindow(String target) {
+    private static final String SIMPLE_HOME_HTML = "<!doctype html><html><head><meta name='viewport' content='width=device-width,initial-scale=1'><title>Simple Browser</title><style>body{margin:0;background:#071b12;color:#eaffef;font:16px Arial}header{padding:28px;background:linear-gradient(135deg,#087a3d,#16a34a)}main{padding:22px}code{background:#123b28;padding:3px 6px;border-radius:5px}</style></head><body><header><h1>Simple Browser</h1><p>Your built-in web browser</p></header><main><h2>Welcome</h2><p>Browse websites, open local HTML files, and view localhost pages right inside Simple.</p><p>Try <code>open browser http://127.0.0.1:9000</code> or <code>open browser index.html</code>.</p><p>To make a page, use <code>create html page index.html with &lt;h1&gt;Hello from Simple&lt;/h1&gt;</code>.</p></main></body></html>";
+
+    private void openWindow(String target) { openBrowserTarget(target); }
+
+    private void openBrowserTarget(String target) {
         String p=target.trim().replaceAll("^['\"]|['\"]$","");
-        if(p.matches("(?i)^https?://.*")) {
-            try { URL u=new URL(p); if(!u.getHost().equals("localhost")&&!u.getHost().equals("127.0.0.1")){error("Simple only opens local files or localhost URLs.");return;} showUrl(p,"Simple Local Window"); }
-            catch(Exception e){error("Invalid local URL.");}
-            return;
-        }
-        File f=resolvePath(p);if(f==null||!f.isFile()){error("HTML file not found: "+p);return;}
-        String ext=f.getName().toLowerCase(Locale.ROOT);if(!ext.endsWith(".html")&&!ext.endsWith(".htm")){error("Please select an .html or .htm file.");return;}
+        if(p.matches("(?i)^https?://.*")) { showUrl(p,"Simple Browser"); return; }
+        File f=resolvePath(p);
+        if(f==null||!f.isFile()){error("HTML file not found: "+p);return;}
+        String ext=f.getName().toLowerCase(Locale.ROOT);
+        if(!ext.endsWith(".html")&&!ext.endsWith(".htm")){error("Please open an .html or .htm file, or enter an http(s) URL.");return;}
         try{showUrl(Uri.fromFile(f).toString(),f.getName());}catch(Exception e){error("Could not open HTML: "+e.getMessage());}
     }
-    private void showUrl(String url,String title) { showHtml(null,title,false); if(webView!=null)webView.loadUrl(url); }
+
+    private void createHtmlPage(String filename,String html) {
+        String name=filename.trim().replaceAll("^['\"]|['\"]$","");
+        name=name.replaceAll("[\\\\/:*?\"<>|]","");
+        if(name.isEmpty()||name.equals(".")||name.equals("..")){error("Choose a valid HTML filename.");return;}
+        if(!name.toLowerCase(Locale.ROOT).endsWith(".html")&&!name.toLowerCase(Locale.ROOT).endsWith(".htm"))name+=".html";
+        try {
+            File target=new File(home,name);
+            if(!target.getCanonicalPath().startsWith(home.getCanonicalPath()+File.separator))throw new Exception("Invalid file location.");
+            String page=html.trim();
+            if(!page.toLowerCase(Locale.ROOT).contains("<html"))page="<!doctype html><html><head><meta name='viewport' content='width=device-width,initial-scale=1'></head><body>"+page+"</body></html>";
+            writeText(target,page);
+            line("HTML page created: "+target.getAbsolutePath());
+            showUrl(Uri.fromFile(target).toString(),name);
+        } catch(Exception e){error("Could not create HTML page: "+e.getMessage());}
+    }
+
+    private void showUrl(String url,String title) { showBrowser(url,null,title); }
+
+    private void showBrowser(String url,String html,String title) {
+        LinearLayout root=new LinearLayout(this);root.setOrientation(1);root.setBackgroundColor(Color.rgb(7,27,18));
+        LinearLayout toolbar=new LinearLayout(this);toolbar.setOrientation(0);toolbar.setPadding(4,5,4,5);toolbar.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        Button back=new Button(this);back.setText("‹");toolbar.addView(back,new LinearLayout.LayoutParams(42,48));
+        Button forward=new Button(this);forward.setText("›");toolbar.addView(forward,new LinearLayout.LayoutParams(42,48));
+        Button reload=new Button(this);reload.setText("↻");toolbar.addView(reload,new LinearLayout.LayoutParams(42,48));
+        Button homeButton=new Button(this);homeButton.setText("⌂");toolbar.addView(homeButton,new LinearLayout.LayoutParams(42,48));
+        EditText address=new EditText(this);address.setSingleLine(true);address.setTextColor(Color.WHITE);address.setHintTextColor(Color.LTGRAY);address.setHint("Enter website or local file");address.setText(url==null?"simple://home":url);address.setSelectAllOnFocus(true);address.setImeOptions(EditorInfo.IME_ACTION_GO);
+        toolbar.addView(address,new LinearLayout.LayoutParams(0,48,1));
+        Button go=new Button(this);go.setText("GO");toolbar.addView(go,new LinearLayout.LayoutParams(54,48));
+        Button close=new Button(this);close.setText("×");toolbar.addView(close,new LinearLayout.LayoutParams(42,48));
+        root.addView(toolbar,new LinearLayout.LayoutParams(-1,-2));
+        WebView view=new WebView(this);webView=view;
+        WebSettings settings=view.getSettings();settings.setJavaScriptEnabled(true);settings.setDomStorageEnabled(true);settings.setAllowFileAccess(true);settings.setAllowContentAccess(true);
+        view.setWebViewClient(new WebViewClient(){
+            @Override public boolean shouldOverrideUrlLoading(WebView v,String next) {
+                return !(next.startsWith("http://")||next.startsWith("https://")||next.startsWith("file://")||next.startsWith("content://")||next.startsWith("about:"));
+            }
+            @Override public void onPageFinished(WebView v,String current) { if(current!=null&&!current.equals("about:blank"))address.setText(current); }
+        });
+        root.addView(view,new LinearLayout.LayoutParams(-1,0,1));
+        webDialog=new Dialog(this);webDialog.setContentView(root);webDialog.show();webDialog.getWindow().setLayout(ViewGroup.LayoutParams.MATCH_PARENT,ViewGroup.LayoutParams.MATCH_PARENT);
+        Runnable navigate=()->{
+            String entered=address.getText().toString().trim();if(entered.isEmpty())return;
+            if(entered.equals("simple://home")){address.setText("simple://home");view.loadDataWithBaseURL("https://simple.local/",SIMPLE_HOME_HTML,"text/html","UTF-8",null);return;}
+            if(!entered.matches("(?i)^[a-z][a-z0-9+.-]*://.*"))entered="https://"+entered;
+            if(entered.startsWith("http://")||entered.startsWith("https://")||entered.startsWith("file://")||entered.startsWith("content://"))view.loadUrl(entered);
+            else error("Simple Browser supports web URLs and local HTML files.");
+        };
+        back.setOnClickListener(v->{if(view.canGoBack())view.goBack();});
+        forward.setOnClickListener(v->{if(view.canGoForward())view.goForward();});
+        reload.setOnClickListener(v->view.reload());
+        homeButton.setOnClickListener(v->{address.setText("simple://home");view.loadDataWithBaseURL("https://simple.local/",SIMPLE_HOME_HTML,"text/html","UTF-8",null);});
+        go.setOnClickListener(v->navigate.run());
+        address.setOnEditorActionListener((v,a,e)->{navigate.run();return true;});
+        close.setOnClickListener(v->webDialog.dismiss());
+        webDialog.setOnDismissListener(d->{if(webView==view)webView=null;webDialog=null;});
+        if(html!=null)view.loadDataWithBaseURL("https://simple.local/",html,"text/html","UTF-8",null);
+        else if(url==null)view.loadDataWithBaseURL("https://simple.local/",SIMPLE_HOME_HTML,"text/html","UTF-8",null);
+        else view.loadUrl(url);
+    }
+
     private void showHtml(String html,String title,boolean game) {
         LinearLayout box=new LinearLayout(this);box.setOrientation(1);
         TextView bar=new TextView(this);bar.setText(title+(game?" · SPE":" · Local window"));bar.setTextColor(Color.WHITE);bar.setBackgroundColor(Color.rgb(7,27,18));bar.setPadding(14,10,14,10);box.addView(bar);
@@ -377,7 +441,7 @@ public class MainActivity extends Activity {
     }
     private void startLocalWindow(String port) {
         String html="<!doctype html><html><meta name='viewport' content='width=device-width,initial-scale=1'><body style='margin:0;background:#071b12;color:#eaffef;font:17px Arial'><header style='padding:30px;background:linear-gradient(135deg,#087a3d,#16a34a)'><h1>SIMPLE</h1>Your local Simple command center</header><main style='padding:24px'><h2>Welcome</h2><p>This local page is displayed inside the Simple Android app. No TCP server or internet is used.</p><p>Local window label: "+port+"</p><h2>Commands</h2><p>simple print · simple show my files · simple make a game where...</p></main></body></html>";
-        showHtml(html,"Simple Localhost "+port,false);
+        showBrowser(null,html,"Simple Localhost "+port);
     }
     private void localhost(String action,String port) {
         if(action.equalsIgnoreCase("start")) {
@@ -495,6 +559,7 @@ public class MainActivity extends Activity {
         line("simple go to <folder>  |  simple run <file.smp or file.spe>");
         line("simple make a game where <description>");
         line("simple make a 2.5d game where <description>");
+        line("simple open browser <URL or HTML file>  |  simple create html page <file> with <HTML>");
         line("simple open window <HTML file>  |  simple localhost start/stop/status <port>");
         line("simple vector ip <address>  |  simple open calculator");
         line("simple show my computer info  |  simple show wifi status");
