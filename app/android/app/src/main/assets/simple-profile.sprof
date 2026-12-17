@@ -3,7 +3,7 @@
   "formatVersion": 1,
   "name": "Simple",
   "sourceVersion": "3.7.1",
-  "profileVersion": "1.0.8",
+  "profileVersion": "1.0.9",
   "description": "Simple Android-native profile with automatic profile migration, a built-in browser with last-tab restoration, HTML page creation, and on-demand MCP access to registered commands and features.",
   "aliases": {
     "shwo": "show",
