@@ -1,0 +1,47 @@
+name: Build AI Cloud Android
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "app/android/ai-cloud/**"
+      - "app/android/settings.gradle"
+      - ".github/workflows/ai-cloud.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Install Android SDK components
+        run: |
+          test -d "$ANDROID_HOME/platforms/android-36" || "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "platforms;android-36"
+          test -d "$ANDROID_HOME/build-tools/36.0.0" || "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "build-tools;36.0.0"
+      - name: Set up Gradle
+        uses: gradle/gradle-build-action@v3
+        with:
+          gradle-version: "8.13"
+      - name: Build AI Cloud APK
+        working-directory: app/android
+        run: gradle --no-daemon :ai-cloud:assembleRelease
+      - name: Name APK
+        run: |
+          mkdir -p release
+          cp app/android/ai-cloud/build/outputs/apk/release/ai-cloud-release-unsigned.apk release/AI-Cloud-Android-1.0.0.apk
+          test -s release/AI-Cloud-Android-1.0.0.apk
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: AI-Cloud-Android-1.0.0
+          path: release/AI-Cloud-Android-1.0.0.apk
+          if-no-files-found: error
