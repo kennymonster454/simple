@@ -317,8 +317,7 @@
       "pattern": "^mcp start$",
       "action": "mcp",
       "platforms": [
-        "android",
-        "windows"
+        "android"
       ]
     },
     {
@@ -326,8 +325,7 @@
       "pattern": "^mcp stop$",
       "action": "mcp",
       "platforms": [
-        "android",
-        "windows"
+        "android"
       ]
     },
     {
@@ -335,8 +333,7 @@
       "pattern": "^mcp status$",
       "action": "mcp",
       "platforms": [
-        "android",
-        "windows"
+        "android"
       ]
     },
     {
@@ -344,8 +341,7 @@
       "pattern": "^mcp tools$",
       "action": "mcp",
       "platforms": [
-        "android",
-        "windows"
+        "android"
       ]
     }
   ],
