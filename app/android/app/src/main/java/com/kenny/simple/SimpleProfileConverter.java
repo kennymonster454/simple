@@ -44,7 +44,17 @@ public final class SimpleProfileConverter {
         // interpreter, only actions represented in its PowerShell rules remain.
         // Very early profiles (before the English interpreter) retain the
         // complete native compatibility catalog rather than becoming unusable.
-        String lowerSource = source.toLowerCase(Locale.ROOT);\n        if (lowerSource.contains("simple print")) add(detectedActions, "print");\n        if (lowerSource.contains(".smp") || lowerSource.contains("simple run")) add(detectedActions, "run-file");\n        if (lowerSource.contains(".spe") || lowerSource.contains("make a game")) add(detectedActions, "make-game");\n        if (lowerSource.contains("localhost start")) add(detectedActions, "localhost");\n        if (lowerSource.contains("vector ip")) add(detectedActions, "vector-ip");\n        if (lowerSource.contains("updateurl") || lowerSource.contains("simple update")) add(detectedActions, "update");\n        if (lowerSource.contains("update timeline") || lowerSource.contains("historyurl")) add(detectedActions, "update-timeline");\n        if (lowerSource.contains("simple version") || lowerSource.contains("# version")) add(detectedActions, "version");\n\n        if (detectedActions.length() > 0) {
+        String lowerSource = source.toLowerCase(Locale.ROOT);
+        if (lowerSource.contains("simple print")) add(detectedActions, "print");
+        if (lowerSource.contains(".smp") || lowerSource.contains("simple run")) add(detectedActions, "run-file");
+        if (lowerSource.contains(".spe") || lowerSource.contains("make a game")) add(detectedActions, "make-game");
+        if (lowerSource.contains("localhost start")) add(detectedActions, "localhost");
+        if (lowerSource.contains("vector ip")) add(detectedActions, "vector-ip");
+        if (lowerSource.contains("updateurl") || lowerSource.contains("simple update")) add(detectedActions, "update");
+        if (lowerSource.contains("update timeline") || lowerSource.contains("historyurl")) add(detectedActions, "update-timeline");
+        if (lowerSource.contains("simple version") || lowerSource.contains("# version")) add(detectedActions, "version");
+
+        if (detectedActions.length() > 0) {
             JSONArray nativeCommands = converted.getJSONArray("commands");
             JSONArray historicalCommands = new JSONArray();
             for (int i = 0; i < nativeCommands.length(); i++) {
