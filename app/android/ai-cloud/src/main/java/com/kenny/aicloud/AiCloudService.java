@@ -102,6 +102,9 @@ public class AiCloudService extends Service {
                 else if(groqCplMode) tools=discoverGroqCplTools();
                 else tools=discoverMcpTools();
             }catch(Exception e){mcpError=e.getMessage()==null?mode+" unavailable":e.getMessage();}
+            if(groqCplMode && tools.length()==0){
+                respond(out,503,"Service Unavailable",new JSONObject().put("error","Groq.cpl private browser is not connected. Open the updated Groq.cpl app and activate Groq.cpl mode.").toString());return;
+            }
             if(robloxMode) {
                 messages.put(0,new JSONObject().put("role","system").put("content",
                     "You are AI Cloud in Roblox Open Cloud mode. Use only the supplied read-only Roblox Open Cloud tools to inspect the configured Roblox experience. When asked to build game content, write complete Luau scripts and explain where they belong in Roblox Studio. This Android Open Cloud connection cannot edit Studio's 3D Workspace, insert parts, or run Studio plugins. Never claim you changed the live game or created objects. Do not ask the user to share API keys in chat."));
