@@ -255,35 +255,6 @@ public class SimpleOSActivity extends Activity {
         hideEmbeddedWebView();
     }
 
-    private void ensureDefaultPackage() throws Exception {
-        String[] folders = {"desktop", "system", "apps", "defaults", "resources", "themes"};
-        for (String folder : folders) {
-            File target = new File(osHome, folder);
-            if (!target.exists()) copyAssetTree(folder, target);
-        }
-        File manifest = new File(osHome, "manifest.json");
-        if (!manifest.isFile()) {
-            try (InputStream in = getAssets().open("manifest.json"); FileOutputStream out = new FileOutputStream(manifest)) {
-                byte[] buffer = new byte[8192]; int n; while ((n = in.read(buffer)) > 0) out.write(buffer, 0, n);
-            }
-        }
-        File installed = new File(osHome, "installed-os.json");
-        if (!installed.isFile() && manifest.isFile()) writeFile(installed, readFile(manifest));
-    }
-
-    private void copyAssetTree(String assetPath, File target) throws Exception {
-        String[] children = getAssets().list(assetPath);
-        if (children != null && children.length > 0) {
-            if (!target.exists() && !target.mkdirs()) throw new Exception("Could not create " + target.getName());
-            for (String child : children) copyAssetTree(assetPath + "/" + child, new File(target, child));
-        } else {
-            File parent = target.getParentFile(); if (parent != null) parent.mkdirs();
-            try (InputStream in = getAssets().open(assetPath); FileOutputStream out = new FileOutputStream(target)) {
-                byte[] buffer = new byte[8192]; int n; while ((n = in.read(buffer)) > 0) out.write(buffer, 0, n);
-            }
-        }
-    }
-
     public final class SimpleNativeBridge {
         @JavascriptInterface public String getDesktopConfig() {
             try { return readFile(new File(osHome, "system/desktop.json")); } catch (Exception e) { return "{}"; }
@@ -950,7 +921,7 @@ public class SimpleOSActivity extends Activity {
         TextView heading = text("Welcome to your desktop", 21, Color.WHITE);
         heading.setPadding(0, dp(18), 0, dp(8));
         page.addView(heading);
-        TextView description = text("Let's set up your space. Your files stay on this device. You can connect Simple Accounts now or later.", 14, Color.LTGRAY);
+        TextView description = text("SimpleOS downloads the latest desktop and apps from its ZIP package. Sign in to Simple Accounts to install the current desktop. Your personal files stay on this device.", 14, Color.LTGRAY);
         page.addView(description);
         EditText name = new EditText(this);
         name.setSingleLine(true);
@@ -962,7 +933,7 @@ public class SimpleOSActivity extends Activity {
         Button account = button("Sign in / Create Simple Account");
         page.addView(account);
         account.setOnClickListener(v -> showAccountDialog());
-        Button finish = button("Continue to Simple OS");
+        Button finish = button("Download latest desktop ZIP");
         page.addView(finish);
         finish.setOnClickListener(v -> {
             String display = name.getText().toString().trim();
