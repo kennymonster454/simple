@@ -102,7 +102,12 @@ public class SimpleOSActivity extends Activity {
     private void buildDesktop() {
         getWindow().setStatusBarColor(Color.rgb(8, 19, 33));
         getWindow().setNavigationBarColor(Color.rgb(8, 19, 33));
-        if (Build.VERSION.SDK_INT >= 30) getWindow().setDecorFitsSystemWindows(true);
+        // Android 15+ enforces edge-to-edge for this target SDK. Keep the
+        // desktop WebView inside the system-bar insets so its taskbar cannot
+        // be drawn underneath the Android navigation area.
+        if (Build.VERSION.SDK_INT >= 30) getWindow().setDecorFitsSystemWindows(false);
+        FrameLayout desktopHost = new FrameLayout(this);
+        desktopHost.setBackgroundColor(Color.rgb(8, 19, 33));
         desktopWebView = new WebView(this);
         WebSettings settings = desktopWebView.getSettings();
         settings.setJavaScriptEnabled(true);
@@ -140,7 +145,26 @@ public class SimpleOSActivity extends Activity {
                 .setPositiveButton("OK", null).show();
             return;
         }
-        setContentView(desktopWebView);
+        FrameLayout.LayoutParams desktopParams = new FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT);
+        desktopHost.addView(desktopWebView, desktopParams);
+        setContentView(desktopHost);
+        if (Build.VERSION.SDK_INT >= 30) {
+            desktopHost.setOnApplyWindowInsetsListener((view, insets) -> {
+                android.graphics.Insets systemBars = insets.getInsets(
+                    WindowInsets.Type.statusBars()
+                    | WindowInsets.Type.navigationBars()
+                    | WindowInsets.Type.displayCutout());
+                FrameLayout.LayoutParams params = (FrameLayout.LayoutParams) desktopWebView.getLayoutParams();
+                if (params.topMargin != systemBars.top || params.bottomMargin != systemBars.bottom) {
+                    params.topMargin = systemBars.top;
+                    params.bottomMargin = systemBars.bottom;
+                    desktopWebView.setLayoutParams(params);
+                }
+                return insets;
+            });
+            desktopHost.requestApplyInsets();
+        }
         desktopWebView.loadUrl(Uri.fromFile(entry).toString());
     }
 
