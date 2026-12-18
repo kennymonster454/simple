@@ -54,7 +54,7 @@ jobs:
           zip -qr "../../../release-output/SimpleOS-$VERSION.zip" manifest.json system apps defaults
           cd ../../../
           sha256sum "release-output/SimpleOS-$VERSION.zip" > "release-output/SimpleOS-$VERSION.sha256"
-          cp manifest.json ../../../release-output/manifest.json
+          cp app/android/simpleos-package/manifest.json release-output/manifest.json
           unzip -l "release-output/SimpleOS-$VERSION.zip"
           cat "release-output/SimpleOS-$VERSION.sha256"
 
