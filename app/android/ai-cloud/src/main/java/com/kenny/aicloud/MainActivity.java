@@ -29,8 +29,8 @@ public class MainActivity extends Activity {
     private static final String KEY_ALIAS = "ai_cloud_api_key_v1";
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
     private android.content.SharedPreferences prefs;
-    private Spinner provider;
-    private EditText endpoint, model, apiKey, message;
+    private Spinner provider, mcpMode;
+    private EditText endpoint, model, apiKey, universeId, robloxApiKey, message;
     private TextView activeStatus, chatLog;
     private Button activateButton;
     private boolean active = false;
@@ -105,6 +105,22 @@ public class MainActivity extends Activity {
         apiKey = field("Paste API key", "", true);
         content.addView(apiKey);
 
+        content.addView(text("Tool mode", 14, Color.WHITE, true));
+        mcpMode = new Spinner(this);
+        String[] modes = {"Simple MCP", "Roblox Open Cloud"};
+        ArrayAdapter<String> modeAdapter = new ArrayAdapter<>(this, android.R.layout.simple_spinner_dropdown_item, modes);
+        mcpMode.setAdapter(modeAdapter);
+        content.addView(mcpMode, new LinearLayout.LayoutParams(-1, dp(48)));
+
+        content.addView(text("Roblox Universe ID (Roblox mode)", 13, Color.LTGRAY, false));
+        universeId = field("Numeric Universe ID", "", false);
+        universeId.setInputType(2);
+        content.addView(universeId);
+        content.addView(text("Roblox Open Cloud API key (stored encrypted on this device)", 13, Color.LTGRAY, false));
+        robloxApiKey = field("Paste Roblox API key", "", true);
+        content.addView(robloxApiKey);
+        content.addView(text("Roblox mode currently provides read-only experience data tools. It does not control Roblox Studio or build 3D objects.", 12, Color.LTGRAY, false));
+
         activateButton = new Button(this);
         activateButton.setText("ACTIVATE CONNECTION");
         content.addView(activateButton);
@@ -140,6 +156,9 @@ public class MainActivity extends Activity {
         for (int i=0; i<values.length; i++) if (values[i].equals(p)) provider.setSelection(i);
         endpoint.setText(prefs.getString("endpoint", "https://api.groq.com/openai/v1"));
         model.setText(prefs.getString("model", ""));
+        String savedMode = prefs.getString("mcp_mode", "Simple MCP");
+        mcpMode.setSelection("Roblox Open Cloud".equals(savedMode) ? 1 : 0);
+        universeId.setText(prefs.getString("roblox_universe_id", ""));
         active = prefs.getBoolean("active", false);
         if (active) {
             activeStatus.setText("Saved connection: " + p + " · " + prefs.getString("model", "model"));
@@ -185,6 +204,19 @@ public class MainActivity extends Activity {
         String url = endpoint.getText().toString().trim();
         String chosenModel = model.getText().toString().trim();
         String key = apiKey.getText().toString();
+        String selectedMode = mcpMode.getSelectedItem().toString();
+        String robloxUniverse = universeId.getText().toString().trim();
+        String robloxKey = robloxApiKey.getText().toString().trim();
+        if ("Roblox Open Cloud".equals(selectedMode)) {
+            if (!robloxUniverse.matches("[0-9]{1,25}")) {
+                status("Enter a valid numeric Roblox Universe ID.");
+                return;
+            }
+            if (robloxKey.isEmpty() && prefs.getString("encrypted_roblox_key", "").isEmpty()) {
+                status("Add a Roblox Open Cloud API key first.");
+                return;
+            }
+        }
         if (selected.equals("Groq") && url.isEmpty()) url = "https://api.groq.com/openai/v1";
         if (selected.equals("Localhost") && url.isEmpty()) url = "http://127.0.0.1:1234/v1";
         if (selected.equals("Groq") && !url.startsWith("https://")) {
@@ -197,13 +229,18 @@ public class MainActivity extends Activity {
         }
         try {
             String encrypted = key.isEmpty() ? prefs.getString("encrypted_key", "") : encryptKey(key);
+            String encryptedRoblox = robloxKey.isEmpty()
+                ? prefs.getString("encrypted_roblox_key", "") : encryptKey(robloxKey);
             prefs.edit().putString("provider", selected).putString("endpoint", url)
                 .putString("model", chosenModel).putString("encrypted_key", encrypted)
+                .putString("mcp_mode", selectedMode).putString("roblox_universe_id", robloxUniverse)
+                .putString("encrypted_roblox_key", encryptedRoblox)
                 .putBoolean("active", true).apply();
             endpoint.setText(url);
             apiKey.setText("");
+            robloxApiKey.setText("");
             active = true;
-            activeStatus.setText("ACTIVE · " + selected + " · " + chosenModel);
+            activeStatus.setText("ACTIVE · " + selected + " · " + chosenModel + " · " + selectedMode);
             activeStatus.setTextColor(Color.rgb(134,239,172));
             append("AI Cloud activated: " + selected + " / " + chosenModel + "\n");
             startBridge();
