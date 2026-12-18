@@ -22,10 +22,11 @@
       "description": "Internal Simple messages at username@smail.simple"
     },
     {
-      "id": "browser",
-      "name": "Browser",
+      "id": "webview",
+      "name": "WebView 2.0",
       "kind": "builtin",
-      "entry": "native:browser"
+      "entry": "native:browser",
+      "description": "Embedded web viewer inside SimpleOS"
     },
     {
       "id": "terminal",
