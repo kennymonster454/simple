@@ -25,8 +25,8 @@
       "id": "webview",
       "name": "WebView 2.0",
       "kind": "builtin",
-      "entry": "native:browser",
-      "description": "Embedded web viewer inside SimpleOS"
+      "entry": "zip:webview",
+      "description": "ZIP-built browser interface with Android WebView rendering"
     },
     {
       "id": "terminal",
