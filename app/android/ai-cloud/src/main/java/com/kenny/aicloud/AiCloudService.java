@@ -68,7 +68,8 @@ public class AiCloudService extends Service {
             client.setSoTimeout(180000);InputStream in=client.getInputStream();OutputStream out=client.getOutputStream();
             String request=readLine(in);if(request.isEmpty())return;String[] parts=request.split(" ");String method=parts[0],path=parts.length>1?parts[1]:"";int length=0;String h;
             while(!(h=readLine(in)).isEmpty()){int colon=h.indexOf(':');if(colon>0&&h.substring(0,colon).trim().equalsIgnoreCase("Content-Length"))length=Integer.parseInt(h.substring(colon+1).trim());}
-            if("OPTIONS".equals(method)){respond(out,200,"OK","{}");return;}\n            SharedPreferences prefs=getSharedPreferences(PREFS,MODE_PRIVATE);
+            if("OPTIONS".equals(method)){respond(out,200,"OK","{}");return;}
+            SharedPreferences prefs=getSharedPreferences(PREFS,MODE_PRIVATE);
             if("GET".equals(method)&&"/status".equals(path)){
                 String mode=prefs.getString("mcp_mode","Simple MCP");
                 JSONObject s=new JSONObject();s.put("active",prefs.getBoolean("active",false));s.put("provider",prefs.getString("provider",""));s.put("model",prefs.getString("model",""));s.put("port",PORT);s.put("mode",mode);
