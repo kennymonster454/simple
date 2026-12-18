@@ -131,6 +131,22 @@ public final class SimpleOSBackend {
     }
 
 
+    /** Exchange the stored refresh token for a fresh Supabase session. */
+    public static JSONObject refreshSession(String refreshToken) throws Exception {
+        if (refreshToken == null || refreshToken.trim().isEmpty()) {
+            throw new Exception("Your Simple Accounts session needs you to sign in again.");
+        }
+        JSONObject body = new JSONObject();
+        body.put("refresh_token", refreshToken);
+        JSONObject session = new JSONObject(request(
+            "/auth/v1/token?grant_type=refresh_token", "POST", null, body, null));
+        if (session.optString("access_token", "").isEmpty()
+                || session.optString("refresh_token", "").isEmpty()) {
+            throw new Exception("Simple Accounts could not refresh your session. Please sign in again.");
+        }
+        return session;
+    }
+
     public static void syncLatestOsRelease(String token) throws Exception {
         String result = request("/functions/v1/sync-simpleos-release", "POST", token, new JSONObject(), null);
         JSONObject response = new JSONObject(result);
