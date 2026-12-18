@@ -7,7 +7,7 @@ const apps=[
 {id:"files",name:"Files",icon:"▣",detail:"Browse your files",open:openFiles},
 {id:"notes",name:"Notes",icon:"▤",detail:"Write something",open:openNotes},
 {id:"smail",name:"Smail",icon:"✉",detail:"Simple messages",open:openSmail},
-{id:"browser",name:"Browser",icon:"◎",detail:"Browse the web",open:openBrowser},
+{id:"webview",name:"WebView 2.0",icon:"◎",detail:"Browse inside SimpleOS",open:openWebView},
 {id:"terminal",name:"Terminal",icon:">_",detail:"Simple commands",open:openTerminal},
 {id:"settings",name:"Settings",icon:"⚙",detail:"Customize Simple OS",open:openSettings}
 ];
@@ -57,13 +57,33 @@ function openSmail(){
  function compose(){if(!call("isSignedIn")){call("openAccounts");return}const to=prompt("Send to username");if(!to)return;const subject=prompt("Subject")||"",body=prompt("Message")||"",ok=call("sendSmail",to,subject,body);if(ok===false)alert("Smail could not be sent. Check the recipient and try again.");else alert("Smail sent.")}
  load();makeWindow("Smail","✉",p,540,460);
 }
-function openBrowser(){
- const p=page(),bar=document.createElement("form"),address=document.createElement("input"),hint=document.createElement("section");
- bar.className="app-toolbar";address.value="https://www.google.com";address.placeholder="Enter a website address";address.style.flex="1";
- bar.append(address,btn("Open",()=>navigate(),true));bar.addEventListener("submit",e=>{e.preventDefault();navigate()});
- hint.className="settings-card";hint.innerHTML="<strong>Simple Browser</strong><p>Websites open in your Android browser. This keeps webpages separate from the desktop's Android permissions and private files.</p>";
- function navigate(){let u=address.value.trim();if(!u.startsWith("http://")&&!u.startsWith("https://"))u="https://"+u;try{const parsed=new URL(u);if(parsed.protocol!=="https:"&&parsed.protocol!=="http:")throw Error();if(!call("openExternalUrl",parsed.href))alert("Could not open that website.")}catch{alert("Enter a valid website address.")}}
- p.append(bar,hint);makeWindow("Browser","◎",p,540,300);
+function openWebView(){
+ const p=page(),bar=document.createElement("div"),address=document.createElement("input"),viewport=document.createElement("div");
+ bar.className="app-toolbar";
+ address.type="url";address.value="https://www.google.com";address.placeholder="Search or enter a website";address.style.flex="1";address.style.minWidth="120px";
+ viewport.className="browser-frame";viewport.style.position="relative";viewport.style.overflow="hidden";
+ const back=btn("←",()=>call("webViewBack")),forward=btn("→",()=>call("webViewForward")),reload=btn("↻",()=>call("webViewReload"));
+ function navigate(){let value=address.value.trim();if(!value)return;if(!/^https?:\/\//i.test(value))value=/\s/.test(value)?"https://www.google.com/search?q="+encodeURIComponent(value):"https://"+value;try{const parsed=new URL(value);if(parsed.protocol!=="http:"&&parsed.protocol!=="https:")throw Error();address.value=parsed.href;call("navigateWebView",parsed.href)}catch{alert("Enter a valid website address.")}}
+ const go=btn("Go",navigate,true);address.addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();navigate()}});
+ bar.append(back,forward,reload,address,go);p.append(bar,viewport);
+ const win=makeWindow("WebView 2.0","◎",p,760,560);
+ let lastUrl="";
+ function sync(){
+  if(!win.isConnected){call("closeWebView");clearInterval(timer);return}
+  const active=win.style.display!=="none"&&Number(win.style.zIndex)===z;
+  if(!active){call("hideWebView");return}
+  const r=viewport.getBoundingClientRect();
+  if(r.width<40||r.height<40)return;
+  call("showWebView",lastUrl||address.value,r.left,r.top,r.width,r.height);
+ }
+ const timer=setInterval(sync,120);
+ const initial=address.value;
+ lastUrl=initial;
+ call("showWebView",initial,viewport.getBoundingClientRect().left,viewport.getBoundingClientRect().top,viewport.getBoundingClientRect().width,viewport.getBoundingClientRect().height);
+ const originalNavigate=navigate;
+ address.addEventListener("change",()=>{lastUrl=address.value});
+ const observer=new ResizeObserver(sync);observer.observe(viewport);observer.observe(win);
+ win.addEventListener("pointerup",sync);window.addEventListener("resize",sync);
 }
 function openTerminal(){
  const p=page(),out=document.createElement("div"),form=document.createElement("form"),input=document.createElement("input");out.className="terminal-output";out.textContent="Simple OS Terminal\nType help to see available commands.\n";form.className="terminal-form";input.placeholder="Enter a command…";form.append(input,btn("Run",execute,true));form.addEventListener("submit",e=>{e.preventDefault();execute()});
