@@ -230,6 +230,12 @@ public class SimpleOSActivity extends Activity {
         @JavascriptInterface public void checkForOsUpdates() { runOnUiThread(() -> SimpleOSActivity.this.checkForOsUpdates()); }
         @JavascriptInterface public void checkForApkUpdates() { runOnUiThread(() -> SimpleOSActivity.this.checkForUpdates()); }
         @JavascriptInterface public void exitOs() { runOnUiThread(() -> finish()); }
+        @JavascriptInterface public boolean isSignedIn() {
+            String token = SimpleOSSession.getAccessToken(SimpleOSActivity.this);
+            String userId = SimpleOSSession.getUserId(SimpleOSActivity.this);
+            return token != null && !token.isEmpty() && userId != null && !userId.isEmpty();
+        }
+        @JavascriptInterface public void openAccounts() { runOnUiThread(() -> showAccountDialog()); }
         @JavascriptInterface public String getInbox() {
             try {
                 String token = SimpleOSSession.getAccessToken(SimpleOSActivity.this);
