@@ -64,7 +64,7 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: simple-android-v2.2.3
-          name: Simple Android v2.2.2
+          name: Simple Android v2.2.3
           body: |
             Simple Android v2.2.2 includes the in-app Simple OS desktop.
             This APK is signed with the persistent Simple release key so later
