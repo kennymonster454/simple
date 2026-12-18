@@ -7,7 +7,7 @@ const apps=[
 {id:"files",name:"Files",icon:"▣",detail:"Browse your files",open:openFiles},
 {id:"notes",name:"Notes",icon:"▤",detail:"Write something",open:openNotes},
 {id:"smail",name:"Smail",icon:"✉",detail:"Simple messages",open:openSmail},
-{id:"browser",name:"Browser",icon:"◎",detail:"Browse the web",open:openBrowser},
+{id:"webview",name:"WebView 2.0",icon:"◎",detail:"Browse inside SimpleOS",open:openBrowser},
 {id:"terminal",name:"Terminal",icon:">_",detail:"Simple commands",open:openTerminal},
 {id:"settings",name:"Settings",icon:"⚙",detail:"Customize Simple OS",open:openSettings}
 ];
@@ -58,12 +58,48 @@ function openSmail(){
  load();makeWindow("Smail","✉",p,540,460);
 }
 function openBrowser(){
- const p=page(),bar=document.createElement("form"),address=document.createElement("input"),hint=document.createElement("section");
- bar.className="app-toolbar";address.value="https://www.google.com";address.placeholder="Enter a website address";address.style.flex="1";
- bar.append(address,btn("Open",()=>navigate(),true));bar.addEventListener("submit",e=>{e.preventDefault();navigate()});
- hint.className="settings-card";hint.innerHTML="<strong>Simple Browser</strong><p>Websites open in your Android browser. This keeps webpages separate from the desktop's Android permissions and private files.</p>";
- function navigate(){let u=address.value.trim();if(!u.startsWith("http://")&&!u.startsWith("https://"))u="https://"+u;try{const parsed=new URL(u);if(parsed.protocol!=="https:"&&parsed.protocol!=="http:")throw Error();if(!call("openExternalUrl",parsed.href))alert("Could not open that website.")}catch{alert("Enter a valid website address.")}}
- p.append(bar,hint);makeWindow("Browser","◎",p,540,300);
+ const p=page(),bar=document.createElement("form"),address=document.createElement("input"),frame=document.createElement("iframe"),status=document.createElement("span"),home=document.createElement("div");
+ bar.className="app-toolbar";address.type="text";address.placeholder="Search or enter a website address";address.autocomplete="url";address.spellcheck=false;address.style.flex="1";address.style.minWidth="90px";
+ const viewer=document.createElement("div");viewer.style.cssText="display:flex;flex-direction:column;min-height:0;height:100%;gap:8px";
+ const nav=document.createElement("div");nav.className="app-toolbar";
+ const viewport=document.createElement("div");viewport.style.cssText="position:relative;flex:1;min-height:180px;background:#fff;border:1px solid var(--border,#ccd5dc);border-radius:10px;overflow:hidden";
+ frame.title="WebView 2.0 webpage";frame.style.cssText="width:100%;height:100%;min-height:180px;border:0;background:white";
+ status.className="muted";status.style.cssText="font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:36%";
+ let history=[],index=-1;
+ function setStatus(s){status.textContent=s}
+ function normalize(raw){
+  const value=String(raw||"").trim();if(!value)return "";
+  if(/^https?:\/\//i.test(value))return value;
+  if(/^[^\s]+\.[^\s]+$/.test(value))return "https://"+value;
+  return "https://www.google.com/search?q="+encodeURIComponent(value);
+ }
+ function visit(raw,replace=false){
+  const url=normalize(raw);if(!url)return;
+  try{const parsed=new URL(url);if(parsed.protocol!=="http:"&&parsed.protocol!=="https:")throw Error("Unsupported address");
+   if(!replace){history=history.slice(0,index+1);history.push(parsed.href);index=history.length-1}
+   address.value=parsed.href;setStatus("Loading "+parsed.hostname);frame.src=parsed.href;sync();
+  }catch(e){setStatus("Enter a valid web address");}
+ }
+ function sync(){back.disabled=index<=0;forward.disabled=index<0||index>=history.length-1}
+ const back=btn("←",()=>{if(index>0){index--;address.value=history[index];frame.src=history[index];setStatus("Loading page");sync()}});
+ const forward=btn("→",()=>{if(index<history.length-1){index++;address.value=history[index];frame.src=history[index];setStatus("Loading page");sync()}});
+ const reload=btn("↻",()=>{try{frame.contentWindow.location.reload()}catch{if(index>=0)frame.src=history[index]}setStatus("Reloading")});
+ const go=btn("Go",()=>visit(address.value),true);
+ bar.append(back,forward,reload,address,go);bar.addEventListener("submit",e=>{e.preventDefault();visit(address.value)});
+ nav.append(status,btn("Home",()=>showHome()));
+ function showHome(){
+  history=history.slice(0,index+1);history.push("simpleos://home");index=history.length-1;sync();
+  frame.srcdoc='<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><style>body{font:16px system-ui;margin:0;padding:8vh 7vw;color:#182533;background:#f4f7fa}main{max-width:680px;margin:auto}h1{font-size:34px;margin-bottom:8px}p{color:#586879}form{display:flex;gap:8px;margin:28px 0}input{flex:1;min-width:0;padding:14px;border:1px solid #cbd5df;border-radius:10px;font-size:16px}button{padding:12px 18px;border:0;border-radius:10px;background:#167b62;color:white;font-weight:600}small{color:#657586}</style></head><body><main><h1>WebView 2.0</h1><p>Your web window inside SimpleOS.</p><form id="search"><input id="q" placeholder="Search or enter a website"><button>Go</button></form><small>Some websites block embedded viewing. Those sites may show a blank page or refuse to load.</small></main><script>document.getElementById("search").addEventListener("submit",function(e){e.preventDefault();parent.postMessage({type:"simple-webview-navigate",value:document.getElementById("q").value},"*")})<\/script></body></html>';
+  address.value="";setStatus("Home");sync();
+ }
+ frame.addEventListener("load",()=>{if(index>=0&&history[index]!=="simpleos://home")setStatus("Loaded · "+new URL(history[index]).hostname)});
+ frame.addEventListener("error",()=>setStatus("This page could not be embedded"));
+ const onMessage=e=>{if(e.source===frame.contentWindow&&e.data?.type==="simple-webview-navigate")visit(e.data.value)};
+ window.addEventListener("message",onMessage);
+ viewport.append(frame);viewer.append(bar,nav,viewport);p.append(viewer);
+ showHome();
+ const win=makeWindow("WebView 2.0","◎",p,760,560);
+ win.addEventListener("remove",()=>window.removeEventListener("message",onMessage));
 }
 function openTerminal(){
  const p=page(),out=document.createElement("div"),form=document.createElement("form"),input=document.createElement("input");out.className="terminal-output";out.textContent="Simple OS Terminal\nType help to see available commands.\n";form.className="terminal-form";input.placeholder="Enter a command…";form.append(input,btn("Run",execute,true));form.addEventListener("submit",e=>{e.preventDefault();execute()});
