@@ -94,7 +94,9 @@ public final class SimpleOSBackend {
     public static JSONObject loadPreferences(String token, String userId) throws Exception {
         String path = "/rest/v1/user_preferences?select=settings&user_id=eq." + encode(userId) + "&limit=1";
         JSONArray rows = new JSONArray(request(path, "GET", token, null, null));
-        return rows.length() == 0 ? new JSONObject() : rows.getJSONObject(0).optJSONObject("settings");
+        if (rows.length() == 0) return new JSONObject();
+        JSONObject settings = rows.getJSONObject(0).optJSONObject("settings");
+        return settings == null ? new JSONObject() : settings;
     }
 
     public static JSONArray getInbox(String token, String userId) throws Exception {
