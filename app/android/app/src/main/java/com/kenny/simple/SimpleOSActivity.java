@@ -64,6 +64,7 @@ public class SimpleOSActivity extends Activity {
     private final ArrayList<View> openWindows = new ArrayList<>();
     private LinearLayout taskbarWindows;
     private final HashMap<View, Button> windowButtons = new HashMap<>();
+    private JSONObject activeTheme = new JSONObject();
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
@@ -112,7 +113,7 @@ public class SimpleOSActivity extends Activity {
         LinearLayout top = new LinearLayout(this);
         top.setGravity(Gravity.CENTER_VERTICAL);
         top.setPadding(dp(14), 0, dp(14), 0);
-        top.setBackgroundColor(Color.rgb(8, 19, 33));
+        top.setBackgroundColor(themeColor("panel_color", Color.rgb(8, 19, 33)));
         TextView brand = text("SIMPLE OS", 16, Color.WHITE);
         brand.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
         top.addView(brand, new LinearLayout.LayoutParams(0, dp(48), 1));
@@ -121,8 +122,9 @@ public class SimpleOSActivity extends Activity {
         root.addView(top, new LinearLayout.LayoutParams(-1, dp(48)));
 
         JSONObject desktopConfig = readDesktopConfig();
+        activeTheme = readThemeConfig();
         desktop = new FrameLayout(this);
-        try { desktop.setBackgroundColor(Color.parseColor(desktopConfig.optString("wallpaper_color", "#123549"))); }
+        try { desktop.setBackgroundColor(Color.parseColor(desktopConfig.optString("wallpaper_color", activeTheme.optString("wallpaper_color", "#123549")))); }
         catch (Exception ignored) { desktop.setBackgroundColor(Color.rgb(18, 53, 73)); }
         root.addView(desktop, new LinearLayout.LayoutParams(-1, 0, 1));
 
@@ -158,10 +160,10 @@ public class SimpleOSActivity extends Activity {
         taskbar = new LinearLayout(this);
         taskbar.setGravity(Gravity.CENTER_VERTICAL);
         taskbar.setPadding(dp(8), dp(4), dp(8), dp(4));
-        taskbar.setBackgroundColor(Color.rgb(8, 19, 33));
+        taskbar.setBackgroundColor(themeColor("panel_color", Color.rgb(8, 19, 33)));
         Button start = button("Simple");
         start.setTextColor(Color.WHITE);
-        start.setBackgroundTintList(android.content.res.ColorStateList.valueOf(ACCENT));
+        start.setBackgroundTintList(android.content.res.ColorStateList.valueOf(themeColor("accent_color", ACCENT)));
         taskbar.addView(start, new LinearLayout.LayoutParams(-2, dp(42)));
         start.setOnClickListener(v -> showStartMenu(v));
         Button settingsQuick = button("Settings");
@@ -192,6 +194,19 @@ public class SimpleOSActivity extends Activity {
             if (config.isFile()) return new JSONObject(readFile(config));
         } catch (Exception ignored) { }
         return new JSONObject();
+    }
+
+    private JSONObject readThemeConfig() {
+        try {
+            File theme = new File(osHome, "themes/default.json");
+            if (theme.isFile()) return new JSONObject(readFile(theme));
+        } catch (Exception ignored) { }
+        return new JSONObject();
+    }
+
+    private int themeColor(String key, int fallback) {
+        try { return Color.parseColor(activeTheme.optString(key, "")); }
+        catch (Exception ignored) { return fallback; }
     }
 
     private void addDesktopIcon(LinearLayout parent, String name, String detail, Runnable action) {
@@ -310,13 +325,13 @@ public class SimpleOSActivity extends Activity {
     private void addWindow(String title, View content, int preferredWidth, int preferredHeight) {
         LinearLayout shell = new LinearLayout(this);
         shell.setOrientation(LinearLayout.VERTICAL);
-        shell.setBackgroundColor(Color.rgb(239, 244, 248));
+        shell.setBackgroundColor(themeColor("window_surface_color", Color.rgb(239, 244, 248)));
         shell.setElevation(dp(12));
 
         LinearLayout titleBar = new LinearLayout(this);
         titleBar.setGravity(Gravity.CENTER_VERTICAL);
         titleBar.setPadding(dp(12), 0, dp(5), 0);
-        titleBar.setBackgroundColor(Color.rgb(16, 35, 55));
+        titleBar.setBackgroundColor(themeColor("window_titlebar_color", Color.rgb(16, 35, 55)));
         TextView caption = text(title, 14, Color.WHITE);
         caption.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
         titleBar.addView(caption, new LinearLayout.LayoutParams(0, dp(42), 1));
@@ -332,13 +347,13 @@ public class SimpleOSActivity extends Activity {
         shell.addView(titleBar, new LinearLayout.LayoutParams(-1, dp(42)));
 
         FrameLayout body = new FrameLayout(this);
-        body.setBackgroundColor(Color.rgb(239, 244, 248));
+        body.setBackgroundColor(themeColor("window_surface_color", Color.rgb(239, 244, 248)));
         body.addView(content, new FrameLayout.LayoutParams(-1, -1));
         shell.addView(body, new LinearLayout.LayoutParams(-1, 0, 1));
 
         TextView resize = text("◢", 16, Color.WHITE);
         resize.setGravity(Gravity.CENTER);
-        resize.setBackgroundColor(Color.rgb(16, 35, 55));
+        resize.setBackgroundColor(themeColor("window_titlebar_color", Color.rgb(16, 35, 55)));
         shell.addView(resize, new LinearLayout.LayoutParams(-1, dp(20)));
 
         FrameLayout.LayoutParams params = new FrameLayout.LayoutParams(
