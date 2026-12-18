@@ -163,7 +163,7 @@ public class SimpleOSActivity extends Activity {
         @JavascriptInterface public String getOsPath() { return new File(osHome, "user").getAbsolutePath(); }
         private File userFile(String relative) throws Exception {
             File root = new File(osHome, "user").getCanonicalFile();
-            String clean = relative == null ? "" : relative.replace("\\\\", "/");
+            String clean = relative == null ? "" : relative.replace("\\", "/");
             if (clean.startsWith("/") || clean.matches("(?i)^[a-z]:.*")) throw new Exception("Invalid file path.");
             File result = new File(root, clean).getCanonicalFile();
             if (!result.equals(root) && !result.getPath().startsWith(root.getPath() + File.separator)) throw new Exception("Invalid file path.");
@@ -928,7 +928,7 @@ public class SimpleOSActivity extends Activity {
                     return;
                 }
                 String packagePath = release.getString("package_path");
-                if (packagePath.startsWith("/") || packagePath.contains("..") || packagePath.contains("\\\\")) throw new Exception("The release package path is invalid.");
+                if (packagePath.startsWith("/") || packagePath.contains("..") || packagePath.contains("\\")) throw new Exception("The release package path is invalid.");
                 File zip = new File(getCacheDir(), "simple-os-update.zip");
                 SimpleOSBackend.downloadOsPackage(token, packagePath, zip);
                 long expectedSize = release.optLong("package_size", 0);
