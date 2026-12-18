@@ -829,12 +829,6 @@ public class MainActivity extends Activity {
         webDialog=new Dialog(this);webDialog.setContentView(root);webDialog.show();webDialog.getWindow().setLayout(ViewGroup.LayoutParams.MATCH_PARENT,ViewGroup.LayoutParams.MATCH_PARENT);
         Runnable navigate=()->{
             String entered=address.getText().toString().trim();if(entered.isEmpty())return;
-            if(entered.equalsIgnoreCase("deep fried peanut butter banana sandwich")) {
-                entered="https://www.imdb.com/title/tt0504446/";
-                address.setText(entered);
-                view.loadUrl(entered);
-                return;
-            }
             JSONObject browserShortcut=findBrowserShortcut(entered);
             if(browserShortcut!=null){loadBrowserShortcut(view,address,browserShortcut);return;}
             if(entered.equals("simple://home")){address.setText("simple://home");view.loadDataWithBaseURL("https://simple.local/",SIMPLE_HOME_HTML,"text/html","UTF-8",null);return;}
