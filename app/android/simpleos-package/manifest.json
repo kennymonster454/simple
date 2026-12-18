@@ -1,13 +1,15 @@
 {
   "format": "SIMPLE_OS_PACKAGE",
   "name": "Simple OS",
-  "version": "1.0.1",
-  "version_code": 2,
+  "version": "1.0.2",
+  "version_code": 3,
   "min_app_version_code": 223,
-  "description": "Simple OS update adds the built-in Smail app to the OS catalog and uses the corrected Simple Accounts identity flow.",
+  "description": "SimpleOS desktop shell update: catalog-driven shortcuts and Start menu, scrollable desktop shortcut area, running-window taskbar controls, maximize support, and packaged icon/theme resources.",
   "contents": [
     "system/desktop.json",
     "apps/catalog.json",
-    "defaults/settings.json"
+    "defaults/settings.json",
+    "resources/icons.json",
+    "themes/default.json"
   ]
 }
