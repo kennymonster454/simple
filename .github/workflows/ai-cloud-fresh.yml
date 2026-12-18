@@ -71,14 +71,14 @@ jobs:
       - name: Verify and name APK
         run: |
           mkdir -p release
-          cp app/android/ai-cloud/build/outputs/apk/release/ai-cloud-release.apk release/AI-Cloud-Android-1.1.0.apk
-          test -s release/AI-Cloud-Android-1.1.0.apk
-          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose release/AI-Cloud-Android-1.1.0.apk
+          cp app/android/ai-cloud/build/outputs/apk/release/ai-cloud-release.apk release/AI-Cloud-Android-1.1.1.apk
+          test -s release/AI-Cloud-Android-1.1.1.apk
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose release/AI-Cloud-Android-1.1.1.apk
 
       - name: Upload signed APK
         uses: actions/upload-artifact@v4
         with:
-          name: AI-Cloud-Android-1.1.0-SIGNED
-          path: release/AI-Cloud-Android-1.1.0.apk
+          name: AI-Cloud-Android-1.1.1-SIGNED
+          path: release/AI-Cloud-Android-1.1.1.apk
           if-no-files-found: error
           retention-days: 14
