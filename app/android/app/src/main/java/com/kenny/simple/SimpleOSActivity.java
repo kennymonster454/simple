@@ -628,6 +628,8 @@ public class SimpleOSActivity extends Activity {
                 if (packagePath.startsWith("/") || packagePath.contains("..") || packagePath.contains("\\\\")) throw new Exception("The release package path is invalid.");
                 File zip = new File(getCacheDir(), "simple-os-update.zip");
                 SimpleOSBackend.downloadOsPackage(token, packagePath, zip);
+                long expectedSize = release.optLong("package_size", 0);
+                if (expectedSize > 0 && zip.length() != expectedSize) throw new Exception("Downloaded ZIP size does not match the published release record.");
                 String actualHash = sha256(zip);
                 if (!actualHash.equalsIgnoreCase(release.getString("sha256"))) throw new Exception("ZIP checksum verification failed. Nothing was installed.");
                 installOsZip(zip, release);
@@ -687,21 +689,31 @@ public class SimpleOSActivity extends Activity {
             JSONObject manifest = new JSONObject(readFile(manifestFile));
             if (!"SIMPLE_OS_PACKAGE".equals(manifest.optString("format"))) throw new Exception("Unsupported Simple OS ZIP format.");
             if (manifest.optInt("version_code", -1) != release.optInt("version_code", -2)) throw new Exception("ZIP version does not match the published release record.");
+            if (!manifest.optString("version").equals(release.optString("version"))) throw new Exception("ZIP version name does not match the published release record.");
             String[] managed = {"system", "apps", "defaults"};
+            for (String dir : managed) if (!new File(staging, dir).isDirectory()) throw new Exception("OS ZIP is missing " + dir + "/.");
             File backup = new File(osHome, "backups/" + System.currentTimeMillis());
             for (String dir : managed) {
                 File current = new File(osHome, dir);
                 if (current.exists()) copyDirectory(current, new File(backup, dir));
             }
-            for (String dir : managed) {
-                File incoming = new File(staging, dir);
-                if (incoming.exists()) {
+            try {
+                for (String dir : managed) {
+                    File incoming = new File(staging, dir);
                     File target = new File(osHome, dir);
                     deleteDirectory(target);
                     copyDirectory(incoming, target);
                 }
+                writeFile(new File(osHome, "installed-os.json"), manifest.toString(2));
+            } catch (Exception installError) {
+                for (String dir : managed) {
+                    File target = new File(osHome, dir);
+                    deleteDirectory(target);
+                    File saved = new File(backup, dir);
+                    if (saved.exists()) copyDirectory(saved, target);
+                }
+                throw installError;
             }
-            writeFile(new File(osHome, "installed-os.json"), manifest.toString(2));
         } finally {
             deleteDirectory(staging);
             zip.delete();
