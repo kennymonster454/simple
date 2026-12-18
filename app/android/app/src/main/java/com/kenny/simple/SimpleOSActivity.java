@@ -966,16 +966,25 @@ public class SimpleOSActivity extends Activity {
     }
 
     private void checkForOsUpdates() {
-        String token = SimpleOSSession.getAccessToken(this);
-        if (token == null || token.isEmpty()) {
+        String refreshToken = SimpleOSSession.getRefreshToken(this);
+        String userId = SimpleOSSession.getUserId(this);
+        if (refreshToken == null || refreshToken.isEmpty() || userId == null || userId.isEmpty()) {
             new AlertDialog.Builder(this).setTitle("Sign in required")
                 .setMessage("Sign in to Simple Accounts to check for Simple OS ZIP updates.")
                 .setPositiveButton("Sign in", (d,w) -> showAccountDialog()).setNegativeButton("Cancel", null).show();
             return;
         }
-        Toast.makeText(this, "Checking Simple Accounts for OS updates...", Toast.LENGTH_SHORT).show();
+        Toast.makeText(this, "Refreshing Simple Accounts and checking OS updates...", Toast.LENGTH_SHORT).show();
         new Thread(() -> {
             try {
+                // Refresh first: access tokens are short-lived, and refresh tokens rotate.
+                JSONObject session = SimpleOSBackend.refreshSession(refreshToken);
+                String token = session.getString("access_token");
+                String nextRefresh = session.getString("refresh_token");
+                JSONObject refreshedUser = session.optJSONObject("user");
+                String refreshedUserId = refreshedUser == null ? userId : refreshedUser.optString("id", userId);
+                SimpleOSSession.save(this, token, nextRefresh, refreshedUserId);
+
                 SimpleOSBackend.syncLatestOsRelease(token);
                 JSONObject release = SimpleOSBackend.latestOsRelease(token);
                 if (release == null) throw new Exception("No published Simple OS ZIP update is available yet.");
@@ -990,7 +999,7 @@ public class SimpleOSActivity extends Activity {
                     return;
                 }
                 String packagePath = release.getString("package_path");
-                if (packagePath.startsWith("/") || packagePath.contains("..") || packagePath.contains("\\")) throw new Exception("The release package path is invalid.");
+                if (packagePath.startsWith("/") || packagePath.contains("..") || packagePath.contains("\\\\")) throw new Exception("The release package path is invalid.");
                 File zip = new File(getCacheDir(), "simple-os-update.zip");
                 SimpleOSBackend.downloadOsPackage(token, packagePath, zip);
                 long expectedSize = release.optLong("package_size", 0);
@@ -1003,12 +1012,20 @@ public class SimpleOSActivity extends Activity {
                     .setPositiveButton("Restart desktop", (d,w) -> recreate()).show());
             } catch (Exception e) {
                 String message = e.getMessage() == null ? "OS update failed." : e.getMessage();
-                runOnUiThread(() -> new AlertDialog.Builder(this).setTitle("Simple OS update")
-                    .setMessage(message).setPositiveButton("OK", null).show());
+                if (message.toLowerCase(Locale.ROOT).contains("refresh token")
+                        || message.toLowerCase(Locale.ROOT).contains("session")) {
+                    final String signInMessage = "Your Simple Accounts session could not be refreshed. Please sign in again. " + message;
+                    runOnUiThread(() -> new AlertDialog.Builder(this).setTitle("Sign in required")
+                        .setMessage(signInMessage).setPositiveButton("Sign in", (d,w) -> showAccountDialog())
+                        .setNegativeButton("Cancel", null).show());
+                } else {
+                    final String errorMessage = message;
+                    runOnUiThread(() -> new AlertDialog.Builder(this).setTitle("Simple OS update")
+                        .setMessage(errorMessage).setPositiveButton("OK", null).show());
+                }
             }
         }, "SimpleOS-ZIP-Updater").start();
     }
-
     private String sha256(File file) throws Exception {
         MessageDigest digest = MessageDigest.getInstance("SHA-256");
         try (InputStream in = new FileInputStream(file)) {
