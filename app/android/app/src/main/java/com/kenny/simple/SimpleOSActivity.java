@@ -8,6 +8,7 @@ import android.content.SharedPreferences;
 import android.content.pm.PackageInstaller;
 import android.provider.Settings;
 import android.graphics.Color;
+import android.graphics.Bitmap;
 import android.graphics.Typeface;
 import android.net.Uri;
 import android.os.Bundle;
@@ -205,6 +206,13 @@ public class SimpleOSActivity extends Activity {
             settings.setJavaScriptCanOpenWindowsAutomatically(false);
             embeddedWebView.setWebChromeClient(new WebChromeClient());
             embeddedWebView.setWebViewClient(new WebViewClient() {
+                @Override public void onPageStarted(WebView view, String url, Bitmap favicon) {
+                    embeddedWebViewUrl = url;
+                    if (desktopWebView != null) {
+                        String event = "window.dispatchEvent(new CustomEvent('simple-webview-url',{detail:" + JSONObject.quote(url) + "}))";
+                        desktopWebView.evaluateJavascript(event, null);
+                    }
+                }
                 @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
                     Uri uri = request.getUrl();
                     String scheme = uri.getScheme() == null ? "" : uri.getScheme().toLowerCase(Locale.ROOT);
