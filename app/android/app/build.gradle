@@ -6,14 +6,17 @@ def releaseKeyAlias = System.getenv("SIMPLE_RELEASE_KEY_ALIAS")
 def releaseKeyPassword = System.getenv("SIMPLE_RELEASE_KEY_PASSWORD")
 
 android {
+    sourceSets {
+        main.assets.srcDirs += ['../simpleos-package']
+    }
     namespace 'com.kenny.simple'
     compileSdk 36
     defaultConfig {
         applicationId 'com.kenny.simple'
         minSdk 26
         targetSdk 36
-        versionCode 226
-        versionName '2.2.6'
+        versionCode 227
+        versionName '2.2.7'
     }
     signingConfigs {
         release {
