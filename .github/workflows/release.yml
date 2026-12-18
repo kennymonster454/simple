@@ -66,7 +66,7 @@ jobs:
           tag_name: simple-android-v2.2.3
           name: Simple Android v2.2.3
           body: |
-            Simple Android v2.2.2 includes the in-app Simple OS desktop.
+            Simple Android v2.2.3 fixes Simple Accounts sign-up and sign-in, adds a visible Simple OS Settings button, and includes the in-app Simple OS desktop.
             This APK is signed with the persistent Simple release key so later
             releases signed with the same key can install as updates and retain app data.
           files: release/Simple-Android-2.2.2.apk
