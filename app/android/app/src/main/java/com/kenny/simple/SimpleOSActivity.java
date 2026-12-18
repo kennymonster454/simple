@@ -20,6 +20,8 @@ import android.view.ViewGroup;
 import android.webkit.WebSettings;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebView;
+import android.webkit.WebViewClient;
+import android.webkit.WebResourceRequest;
 import android.widget.Button;
 import android.widget.EditText;
 import android.widget.FrameLayout;
@@ -113,6 +115,24 @@ public class SimpleOSActivity extends Activity {
         settings.setJavaScriptCanOpenWindowsAutomatically(false);
         desktopWebView.setBackgroundColor(Color.rgb(16, 34, 56));
         desktopWebView.addJavascriptInterface(new SimpleNativeBridge(), "SimpleNative");
+        desktopWebView.setWebViewClient(new WebViewClient() {
+            @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
+                Uri target = request.getUrl();
+                String scheme = target.getScheme() == null ? "" : target.getScheme().toLowerCase(Locale.ROOT);
+                if ("file".equals(scheme)) {
+                    try {
+                        String local = new File(target.getPath()).getCanonicalPath();
+                        String allowed = new File(osHome, "desktop").getCanonicalPath() + File.separator;
+                        if (local.startsWith(allowed)) return false;
+                    } catch (Exception ignored) { }
+                    return true;
+                }
+                if ("https".equals(scheme) || "http".equals(scheme)) {
+                    try { startActivity(new Intent(Intent.ACTION_VIEW, target)); } catch (Exception ignored) { }
+                }
+                return true;
+            }
+        });
         File entry = new File(osHome, "desktop/index.html");
         if (!entry.isFile()) {
             new AlertDialog.Builder(this).setTitle("Simple OS package missing")
@@ -153,7 +173,7 @@ public class SimpleOSActivity extends Activity {
         }
     }
 
-    private final class SimpleNativeBridge {
+    public final class SimpleNativeBridge {
         @JavascriptInterface public String getDesktopConfig() {
             try { return readFile(new File(osHome, "system/desktop.json")); } catch (Exception e) { return "{}"; }
         }
@@ -195,6 +215,18 @@ public class SimpleOSActivity extends Activity {
             try { return userFile(relative).mkdirs(); } catch (Exception e) { return false; }
         }
         @JavascriptInterface public void pickFile() { runOnUiThread(() -> pickAnyFile()); }
+        @JavascriptInterface public boolean openExternalUrl(String value) {
+            try {
+                Uri target = Uri.parse(value);
+                String scheme = target.getScheme() == null ? "" : target.getScheme().toLowerCase(Locale.ROOT);
+                if (!"https".equals(scheme) && !"http".equals(scheme)) return false;
+                runOnUiThread(() -> {
+                    try { startActivity(new Intent(Intent.ACTION_VIEW, target)); }
+                    catch (Exception ignored) { Toast.makeText(SimpleOSActivity.this, "No browser is available.", Toast.LENGTH_SHORT).show(); }
+                });
+                return true;
+            } catch (Exception e) { return false; }
+        }
         @JavascriptInterface public void checkForOsUpdates() { runOnUiThread(() -> SimpleOSActivity.this.checkForOsUpdates()); }
         @JavascriptInterface public void checkForApkUpdates() { runOnUiThread(() -> SimpleOSActivity.this.checkForUpdates()); }
         @JavascriptInterface public void exitOs() { runOnUiThread(() -> finish()); }
