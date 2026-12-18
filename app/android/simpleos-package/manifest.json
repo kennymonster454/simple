@@ -1,10 +1,10 @@
 {
   "format": "SIMPLE_OS_PACKAGE",
   "name": "Simple OS",
-  "version": "1.1.0",
-  "version_code": 11,
+  "version": "1.2.0",
+  "version_code": 12,
   "min_app_version_code": 228,
-  "description": "ZIP-owned Simple OS desktop shell, responsive window manager, and packaged Files, Notes, Smail, Browser, Terminal, and Settings interfaces.",
+  "description": "ZIP-owned Simple OS desktop shell, window manager, and packaged Files, Notes, Smail, WebView 2.0, Terminal, and Settings interfaces. WebView 2.0 displays websites inside its own desktop window where embedding is permitted.",
   "contents": [
     "desktop/index.html",
     "desktop/css/desktop.css",
