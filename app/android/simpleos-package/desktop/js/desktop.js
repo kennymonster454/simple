@@ -53,8 +53,10 @@ function openNotes(name=null,value=""){
 }
 function openSmail(){
  const p=page(),bar=document.createElement("div"),list=document.createElement("div");bar.className="app-toolbar";list.className="app-list";bar.append(btn("Refresh",load),btn("Compose",compose,true));p.append(bar,list);
- function load(){list.innerHTML='<p class="muted" style="padding:14px">Loading Smail…</p>';let messages=[];try{messages=JSON.parse(call("getInbox")||"[]")}catch{}list.replaceChildren();if(!messages.length){list.innerHTML='<p class="muted" style="padding:14px">Sign in to Simple Accounts to view your inbox.</p>';return}messages.forEach(m=>{const b=document.createElement("button");b.className="message-row";b.innerHTML='<span>✉</span><span><strong>'+esc(m.subject||"(No subject)")+'</strong><small>'+esc(m.sender||"Simple user")+' · '+esc(m.sent_at||"")+'</small></span>';b.addEventListener("click",()=>alert((m.subject||"")+"\n\n"+(m.body||"")));list.append(b)})}
- function compose(){const to=prompt("Send to username");if(!to)return;const subject=prompt("Subject")||"",body=prompt("Message")||"",ok=call("sendSmail",to,subject,body);if(ok===false)alert("Sign in to Simple Accounts before sending Smail.");else alert("Smail send request submitted.")}
+ function load(){list.innerHTML='<p class="muted" style="padding:14px">Loading Smail…</p>';let messages=[];try{messages=JSON.parse(call("getInbox")||"[]")}catch{}list.replaceChildren();if(!messages.length){if(!call("isSignedIn")){const sign=document.createElement("button");sign.textContent="Sign in to Simple Accounts";sign.className="primary";sign.style.margin="14px";sign.addEventListener("click",()=>call("openAccounts"));list.append(sign)}else list.innerHTML='<p class="muted" style="padding:14px">Your inbox is empty.</p>';return}messages.forEach(m=>{const b=document.createElement("button");b.className="message-row";b.innerHTML='<span>✉</span><span><strong>'+esc(m.subject||"(No subject)")+'</strong><small>'+esc(m.sender||"Simple user")+' · '+esc(m.sent_at||"")+'</small></span>';b.addEventListener("click",()=>alert((m.subject||"")+"
+
+"+(m.body||"")));list.append(b)})}
+ function compose(){if(!call("isSignedIn")){call("openAccounts");return}const to=prompt("Send to username");if(!to)return;const subject=prompt("Subject")||"",body=prompt("Message")||"",ok=call("sendSmail",to,subject,body);if(ok===false)alert("Smail could not be sent. Check the recipient and try again.");else alert("Smail sent.")}
  load();makeWindow("Smail","✉",p,540,460);
 }
 function openBrowser(){
@@ -72,7 +74,7 @@ function openTerminal(){
 }
 function openSettings(){
  const p=page();[["About Simple OS","The desktop and app interfaces are loaded from the installed Simple OS package."],["Personalization","Themes and desktop settings are stored with your Simple OS files."],["Updates","OS ZIP updates and Android APK updates are separate."]].forEach(([title,desc])=>{const c=document.createElement("section");c.className="settings-card";c.innerHTML="<strong>"+esc(title)+"</strong><p>"+esc(desc)+"</p>";p.append(c)});
- const bar=document.createElement("div");bar.className="app-toolbar";bar.append(btn("Update OS",()=>call("checkForOsUpdates"),true),btn("APK updates",()=>call("checkForApkUpdates")));p.append(bar);makeWindow("Settings","⚙",p,490,440);
+ const bar=document.createElement("div");bar.className="app-toolbar";bar.append(btn("Simple Accounts",()=>call("openAccounts")),btn("Update OS",()=>call("checkForOsUpdates"),true),btn("APK updates",()=>call("checkForApkUpdates")));p.append(bar);makeWindow("Settings","⚙",p,490,440);
 }
 $("#start-button").addEventListener("click",()=>$("#start-menu").classList.toggle("hidden"));$("#quick-settings").addEventListener("click",openSettings);
 $("#start-menu").addEventListener("click",e=>{const a=e.target.closest("[data-action]")?.dataset.action;if(a==="update-os")call("checkForOsUpdates");if(a==="settings")openSettings();if(a==="exit")call("exitOs")});
