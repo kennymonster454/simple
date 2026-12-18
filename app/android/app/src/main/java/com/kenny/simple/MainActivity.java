@@ -21,6 +21,7 @@ import android.webkit.CookieManager;
 import android.webkit.WebStorage;
 import android.net.wifi.WifiManager;
 import android.os.Build;
+import android.os.FileObserver;
 import org.json.*;
 import java.io.*;
 import java.net.*;
@@ -46,6 +47,7 @@ public class MainActivity extends Activity {
     private int browserRestoreScrollY = 0;
     private final ArrayDeque<String> scriptStack = new ArrayDeque<>();
     private BroadcastReceiver mcpCommandReceiver;
+    private FileObserver sprofObserver;
     public static volatile boolean commandReceiverReady = false;
 
 
@@ -59,6 +61,7 @@ public class MainActivity extends Activity {
         currentDirectory=home;
         profileFile=new File(getFilesDir(),"simple-profile.sprof");
         loadProfile();
+        startSprofObserver();
         buildUi();
         if (!profileRecoveryNotice.isEmpty()) {
             line(profileRecoveryNotice);
@@ -94,6 +97,7 @@ public class MainActivity extends Activity {
 
     @Override protected void onDestroy() {
         commandReceiverReady = false;
+        if (sprofObserver != null) { sprofObserver.stopWatching(); sprofObserver = null; }
         if (mcpCommandReceiver != null) {
             try { unregisterReceiver(mcpCommandReceiver); } catch (Exception ignored) {}
             mcpCommandReceiver = null;
@@ -514,11 +518,42 @@ public class MainActivity extends Activity {
         } catch(Exception e) { return s; }
     }
 
+    // SPROF is the live command registry. Watch for profile replacements and
+    // also refresh immediately before every command so no stale rules are used.
+    private void startSprofObserver() {
+        if (sprofObserver != null) sprofObserver.stopWatching();
+        sprofObserver = new FileObserver(getFilesDir().getAbsolutePath(),
+            FileObserver.CLOSE_WRITE | FileObserver.MOVED_TO | FileObserver.CREATE |
+            FileObserver.DELETE | FileObserver.MOVED_FROM) {
+            @Override public void onEvent(int event, String path) {
+                if (path == null || (!"simple-profile.sprof".equals(path) &&
+                    !"simple-profile.tmp".equals(path) && !"simple-profile.recovery.tmp".equals(path))) return;
+                if ((event & (FileObserver.DELETE | FileObserver.MOVED_FROM)) != 0) return;
+                runOnUiThread(() -> refreshSprofFromDisk(false));
+            }
+        };
+        sprofObserver.startWatching();
+    }
+
+    private boolean refreshSprofFromDisk(boolean reportErrors) {
+        try {
+            if (profileFile == null || !profileFile.isFile()) return false;
+            JSONObject latest = readStartupProfile(profileFile);
+            profile = latest;
+            return true;
+        } catch (Exception e) {
+            if (reportErrors) error("Could not reload SPROF; keeping the last valid command set. " +
+                (e.getMessage() == null ? "" : e.getMessage()));
+            return false;
+        }
+    }
+
     private void runCommand() {
         String raw=command.getText().toString().trim(); if(raw.isEmpty())return;
         command.setText(""); line("> "+raw); executeLine(raw);
     }
     private void executeLine(String raw) {
+        refreshSprofFromDisk(true);
         String s=correctSpelling(clean(raw));
         if(s.isEmpty()) { showHelp(); return; }
         try {
