@@ -70,8 +70,13 @@ public class AiCloudService extends Service {
             while(!(h=readLine(in)).isEmpty()){int colon=h.indexOf(':');if(colon>0&&h.substring(0,colon).trim().equalsIgnoreCase("Content-Length"))length=Integer.parseInt(h.substring(colon+1).trim());}
             SharedPreferences prefs=getSharedPreferences(PREFS,MODE_PRIVATE);
             if("GET".equals(method)&&"/status".equals(path)){
-                JSONObject s=new JSONObject();s.put("active",prefs.getBoolean("active",false));s.put("provider",prefs.getString("provider",""));s.put("model",prefs.getString("model",""));s.put("port",PORT);
-                boolean connected=false;try{connected=discoverMcpTools().length()>0;}catch(Exception ignored){}
+                String mode=prefs.getString("mcp_mode","Simple MCP");
+                JSONObject s=new JSONObject();s.put("active",prefs.getBoolean("active",false));s.put("provider",prefs.getString("provider",""));s.put("model",prefs.getString("model",""));s.put("port",PORT);s.put("mode",mode);
+                boolean configured="Roblox Open Cloud".equals(mode)
+                    ? !prefs.getString("encrypted_roblox_key","").isEmpty() && !prefs.getString("roblox_universe_id","").isEmpty()
+                    : false;
+                boolean connected=false;
+                try{connected="Roblox Open Cloud".equals(mode)?configured:discoverMcpTools().length()>0;}catch(Exception ignored){}
                 s.put("mcpConnected",connected);respond(out,200,"OK",s.toString());return;
             }
             if(!"POST".equals(method)||!"/v1/chat/completions".equals(path)){respond(out,404,"Not Found","{\"error\":\"Unknown AI Cloud endpoint\"}");return;}
@@ -82,8 +87,15 @@ public class AiCloudService extends Service {
             String key=decryptKey(prefs.getString("encrypted_key",""));
             if(base.isEmpty()||model.isEmpty()){respond(out,503,"Service Unavailable","{\"error\":\"Provider configuration incomplete\"}");return;}
             JSONArray messages=body.optJSONArray("messages");if(messages==null)messages=new JSONArray();
+            String mode=prefs.getString("mcp_mode","Simple MCP");
+            boolean robloxMode="Roblox Open Cloud".equals(mode);
             JSONArray tools=new JSONArray();String mcpError="";
-            try{tools=discoverMcpTools();}catch(Exception e){mcpError=e.getMessage()==null?"Simple MCP unavailable":e.getMessage();}
+            try{tools=robloxMode?RobloxOpenCloud.tools():discoverMcpTools();}
+            catch(Exception e){mcpError=e.getMessage()==null?mode+" unavailable":e.getMessage();}
+            if(robloxMode) {
+                messages.put(0,new JSONObject().put("role","system").put("content",
+                    "You are AI Cloud in Roblox Open Cloud mode. Use only the supplied read-only Roblox Open Cloud tools to inspect the configured Roblox experience. When asked to build game content, write complete Luau scripts and explain where they belong in Roblox Studio. This Android Open Cloud connection cannot edit Studio's 3D Workspace, insert parts, or run Studio plugins. Never claim you changed the live game or created objects. Do not ask the user to share API keys in chat."));
+            }
             JSONArray openAiTools=toOpenAiTools(tools);
             if(openAiTools.length()>0)body.put("tools",openAiTools).put("tool_choice","auto");
             body.put("model",model).put("stream",false);
@@ -102,13 +114,19 @@ public class AiCloudService extends Service {
                     String toolName=fn.optString("name","");JSONObject args;
                     try{args=new JSONObject(fn.optString("arguments","{}"));}catch(Exception bad){args=new JSONObject();}
                     String result;
-                    try{result=callMcpTool(toolName,args);}catch(Exception e){result="Tool error: "+(e.getMessage()==null?"MCP call failed":e.getMessage());}
+                    try{
+                        result=robloxMode
+                            ? callRobloxTool(toolName,args,prefs)
+                            : callMcpTool(toolName,args);
+                    }catch(Exception e){result="Tool error: "+(e.getMessage()==null?"MCP call failed":e.getMessage());}
                     messages.put(new JSONObject().put("role","tool").put("tool_call_id",callId).put("content",result));
                 }
                 body.put("messages",messages);
                 if(round==4)throw new IOException("Tool-call limit reached. Ask the AI to finish with the results it has.");
             }
-            if(answer.isEmpty())answer=mcpError.isEmpty()?"(No text response)":"(Simple MCP is unavailable: "+mcpError+". Start it in Simple with 'simple mcp start'.)";
+            if(answer.isEmpty())answer=mcpError.isEmpty()?"(No text response)":
+                "("+(robloxMode?"Roblox Open Cloud":"Simple MCP")+" is unavailable: "+mcpError+
+                (robloxMode?". Check the Roblox API key, Universe ID, and its read scopes.":". Start it in Simple with 'simple mcp start'.")+")";
             writeSse(out,answer);
         }catch(Exception e){try{OutputStream out=socket.getOutputStream();respond(out,502,"Bad Gateway",new JSONObject().put("error",e.getMessage()==null?"AI Cloud request failed":e.getMessage()).toString());}catch(Exception ignored){}}
     }
@@ -155,6 +173,11 @@ public class AiCloudService extends Service {
         if(content!=null)for(int i=0;i<content.length();i++){JSONObject item=content.optJSONObject(i);if(item!=null&&"text".equals(item.optString("type")))text.append(item.optString("text")).append("\n");}
         if(result.optBoolean("isError",false))return "Tool returned an error: "+text.toString().trim();
         return text.length()==0?result.toString():text.toString().trim();
+    }
+    private String callRobloxTool(String name,JSONObject args,SharedPreferences prefs)throws Exception{
+        String universe=prefs.getString("roblox_universe_id","");
+        String apiKey=decryptKey(prefs.getString("encrypted_roblox_key",""));
+        return RobloxOpenCloud.call(name,args,universe,apiKey);
     }
     private void writeSse(OutputStream out,String answer)throws Exception{
         out.write("HTTP/1.1 200 OK\r\nContent-Type: text/event-stream; charset=utf-8\r\nCache-Control: no-cache\r\nConnection: close\r\n\r\n".getBytes(StandardCharsets.US_ASCII));out.flush();
