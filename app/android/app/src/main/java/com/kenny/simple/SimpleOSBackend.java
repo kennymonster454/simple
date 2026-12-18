@@ -51,26 +51,28 @@ public final class SimpleOSBackend {
             String message = result.toString();
             try {
                 JSONObject error = new JSONObject(message);
-                message = error.optString("msg", error.optString("message", error.optString("error_description", message)));
+                message = error.optString("msg", error.optString("message", error.optString("error_description", error.optString("error", message))));
             } catch (Exception ignored) { }
             throw new Exception("Supabase (" + status + "): " + message);
         }
         return result.toString();
     }
 
+    private static String authEmail(String username) {
+        return username.toLowerCase(java.util.Locale.ROOT) + "@pyleeeggsntzkgqzvrxi.supabase.co";
+    }
+
     public static JSONObject signUp(String username, String password) throws Exception {
         JSONObject body = new JSONObject();
-        body.put("email", username + "@smail.simple");
+        body.put("username", username);
         body.put("password", password);
-        JSONObject data = new JSONObject();
-        data.put("username", username);
-        body.put("data", data);
-        return new JSONObject(request("/auth/v1/signup", "POST", null, body, null));
+        request("/functions/v1/create-simple-account", "POST", null, body, null);
+        return signIn(username, password);
     }
 
     public static JSONObject signIn(String username, String password) throws Exception {
         JSONObject body = new JSONObject();
-        body.put("email", username + "@smail.simple");
+        body.put("email", authEmail(username));
         body.put("password", password);
         return new JSONObject(request("/auth/v1/token?grant_type=password", "POST", null, body, null));
     }

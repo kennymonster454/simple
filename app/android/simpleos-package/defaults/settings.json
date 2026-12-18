@@ -4,6 +4,13 @@
   "theme": "dark-blue",
   "language": "en-US",
   "preserve_user_data": true,
+  "accounts": {
+    "provider": "simple-accounts",
+    "login": "username-and-password",
+    "email_confirmation": false,
+    "smail_address_domain": "smail.simple",
+    "smail_is_external_email": false
+  },
   "updates": {
     "source": "supabase-storage",
     "bucket": "simple-os-releases",

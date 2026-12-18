@@ -145,6 +145,10 @@ public class SimpleOSActivity extends Activity {
         start.setBackgroundTintList(android.content.res.ColorStateList.valueOf(ACCENT));
         taskbar.addView(start, new LinearLayout.LayoutParams(-2, dp(42)));
         start.setOnClickListener(v -> showStartMenu(v));
+        Button settingsQuick = button("Settings");
+        settingsQuick.setTextColor(Color.WHITE);
+        taskbar.addView(settingsQuick, new LinearLayout.LayoutParams(-2, dp(42)));
+        settingsQuick.setOnClickListener(v -> openSettings());
         TextView status = text("  Simple OS  ·  " + osHome.getName(), 12, Color.LTGRAY);
         taskbar.addView(status, new LinearLayout.LayoutParams(0, -2, 1));
         Button exit = button("Exit OS");
@@ -638,7 +642,7 @@ public class SimpleOSActivity extends Activity {
         password.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);
         form.addView(password);
         AlertDialog dialog = new AlertDialog.Builder(this).setTitle("Simple Accounts")
-            .setMessage("Sign in or create your Simple account. Your Smail address is username@smail.simple.")
+            .setMessage("Create a Simple Account with a username and password. Your internal Smail address is username@smail.simple; it is not an external email inbox.")
             .setView(form).setNegativeButton("Cancel", null)
             .setNeutralButton("Create account", null).setPositiveButton("Sign in", null).create();
         dialog.setOnShowListener(ignored -> {
@@ -665,8 +669,8 @@ public class SimpleOSActivity extends Activity {
                 String access = result.optString("access_token", "");
                 String refresh = result.optString("refresh_token", "");
                 if (access.isEmpty() || user == null) {
-                    runOnUiThread(() -> new AlertDialog.Builder(this).setTitle("Account created")
-                        .setMessage("Supabase did not return a signed-in session. If email confirmation is enabled, @smail.simple cannot receive the confirmation message. Turn off email confirmations in Supabase Authentication settings, then sign in.")
+                    runOnUiThread(() -> new AlertDialog.Builder(this).setTitle("Simple Accounts")
+                        .setMessage("The account service did not return a signed-in session. Try signing in again. If this keeps happening, contact the Simple Accounts administrator.")
                         .setPositiveButton("OK", null).show());
                     return;
                 }

@@ -15,6 +15,13 @@
       "entry": "native:notes"
     },
     {
+      "id": "smail",
+      "name": "Smail",
+      "kind": "builtin",
+      "entry": "native:smail",
+      "description": "Internal Simple messages at username@smail.simple"
+    },
+    {
       "id": "browser",
       "name": "Browser",
       "kind": "builtin",
