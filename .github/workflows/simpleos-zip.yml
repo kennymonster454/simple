@@ -42,6 +42,9 @@ jobs:
           print(f"Validated Simple OS {manifest['version']} (code {manifest['version_code']})")
           PY
 
+      - name: Validate desktop JavaScript syntax
+        run: node --check app/android/simpleos-package/desktop/js/desktop.js
+
       - name: Build ZIP and checksum
         id: package
         shell: bash
