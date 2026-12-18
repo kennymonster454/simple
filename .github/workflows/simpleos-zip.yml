@@ -73,8 +73,8 @@ jobs:
           tag_name: simple-os-v${{ steps.package.outputs.version }}
           name: Simple OS v${{ steps.package.outputs.version }}
           body: |
-            Official Simple OS package. This ZIP contains OS-managed system,
-            app catalog, and default data folders. User files are preserved.
+            Official Simple OS package. The ZIP contains the desktop HTML/CSS/JavaScript implementation,
+            app interfaces, system configuration, and resources. User files are preserved.
           files: |
             release-output/SimpleOS-${{ steps.package.outputs.version }}.zip
             release-output/SimpleOS-${{ steps.package.outputs.version }}.sha256
