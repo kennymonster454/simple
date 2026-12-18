@@ -80,9 +80,8 @@ function openWebView(){
  const initial=address.value;
  lastUrl=initial;
  call("showWebView",initial,viewport.getBoundingClientRect().left,viewport.getBoundingClientRect().top,viewport.getBoundingClientRect().width,viewport.getBoundingClientRect().height);
- const originalNavigate=navigate;
- address.addEventListener("change",()=>{lastUrl=address.value});
- const observer=new ResizeObserver(sync);observer.observe(viewport);observer.observe(win);
+ const observer=window.ResizeObserver?new ResizeObserver(sync):null;if(observer){observer.observe(viewport);observer.observe(win)}
+ address.addEventListener("change",()=>{if(/^https?:\/\//i.test(address.value))lastUrl=address.value});
  win.addEventListener("pointerup",sync);window.addEventListener("resize",sync);
 }
 function openTerminal(){
