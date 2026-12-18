@@ -18,6 +18,7 @@ import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.webkit.WebSettings;
+import android.webkit.JavascriptInterface;
 import android.webkit.WebView;
 import android.widget.Button;
 import android.widget.EditText;
@@ -65,6 +66,7 @@ public class SimpleOSActivity extends Activity {
     private LinearLayout taskbarWindows;
     private final HashMap<View, Button> windowButtons = new HashMap<>();
     private JSONObject activeTheme = new JSONObject();
+    private WebView desktopWebView;
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
@@ -74,6 +76,7 @@ public class SimpleOSActivity extends Activity {
         osHome = new File(ext == null ? getFilesDir() : ext, "SimpleOS");
         if (!osHome.exists()) osHome.mkdirs();
         new File(osHome, "user").mkdirs();
+        try { ensureDefaultPackage(); } catch (Exception ignored) { }
         SharedPreferences setup = getSharedPreferences("simpleos_setup", MODE_PRIVATE);
         if (setup.getBoolean("setup_complete", false)) buildDesktop();
         else showSetupWizard();
@@ -95,101 +98,130 @@ public class SimpleOSActivity extends Activity {
     }
 
     private void buildDesktop() {
-        LinearLayout root = new LinearLayout(this);
-        root.setOrientation(LinearLayout.VERTICAL);
-        root.setBackgroundColor(BG);
-
-        // Android 15+ enforces edge-to-edge for target SDK 35+. Keep the desktop
-        // inside the system bars so Android navigation buttons cannot cover the taskbar.
-        if (Build.VERSION.SDK_INT >= 30) {
-            getWindow().setDecorFitsSystemWindows(false);
-            root.setOnApplyWindowInsetsListener((view, windowInsets) -> {
-                android.graphics.Insets bars = windowInsets.getInsets(WindowInsets.Type.systemBars());
-                view.setPadding(bars.left, bars.top, bars.right, bars.bottom);
-                return windowInsets;
-            });
+        getWindow().setStatusBarColor(Color.rgb(8, 19, 33));
+        getWindow().setNavigationBarColor(Color.rgb(8, 19, 33));
+        if (Build.VERSION.SDK_INT >= 30) getWindow().setDecorFitsSystemWindows(true);
+        desktopWebView = new WebView(this);
+        WebSettings settings = desktopWebView.getSettings();
+        settings.setJavaScriptEnabled(true);
+        settings.setDomStorageEnabled(true);
+        settings.setAllowFileAccess(true);
+        settings.setAllowContentAccess(false);
+        settings.setAllowFileAccessFromFileURLs(false);
+        settings.setAllowUniversalAccessFromFileURLs(false);
+        settings.setSupportMultipleWindows(false);
+        settings.setJavaScriptCanOpenWindowsAutomatically(false);
+        desktopWebView.setBackgroundColor(Color.rgb(16, 34, 56));
+        desktopWebView.addJavascriptInterface(new SimpleNativeBridge(), "SimpleNative");
+        File entry = new File(osHome, "desktop/index.html");
+        if (!entry.isFile()) {
+            new AlertDialog.Builder(this).setTitle("Simple OS package missing")
+                .setMessage("The desktop files are not installed. Use Update OS after signing in to Simple Accounts.")
+                .setPositiveButton("OK", null).show();
+            return;
         }
+        setContentView(desktopWebView);
+        desktopWebView.loadUrl(Uri.fromFile(entry).toString());
+    }
 
-        LinearLayout top = new LinearLayout(this);
-        top.setGravity(Gravity.CENTER_VERTICAL);
-        top.setPadding(dp(14), 0, dp(14), 0);
-        top.setBackgroundColor(themeColor("panel_color", Color.rgb(8, 19, 33)));
-        TextView brand = text("SIMPLE OS", 16, Color.WHITE);
-        brand.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
-        top.addView(brand, new LinearLayout.LayoutParams(0, dp(48), 1));
-        TextView clock = text(DateFormat.getTimeInstance(DateFormat.SHORT).format(new Date()), 13, Color.LTGRAY);
-        top.addView(clock);
-        root.addView(top, new LinearLayout.LayoutParams(-1, dp(48)));
+    private void ensureDefaultPackage() throws Exception {
+        String[] folders = {"desktop", "system", "apps", "defaults", "resources", "themes"};
+        for (String folder : folders) {
+            File target = new File(osHome, folder);
+            if (!target.exists()) copyAssetTree(folder, target);
+        }
+        File manifest = new File(osHome, "manifest.json");
+        if (!manifest.isFile()) {
+            try (InputStream in = getAssets().open("manifest.json"); FileOutputStream out = new FileOutputStream(manifest)) {
+                byte[] buffer = new byte[8192]; int n; while ((n = in.read(buffer)) > 0) out.write(buffer, 0, n);
+            }
+        }
+        File installed = new File(osHome, "installed-os.json");
+        if (!installed.isFile() && manifest.isFile()) writeFile(installed, readFile(manifest));
+    }
 
-        JSONObject desktopConfig = readDesktopConfig();
-        activeTheme = readThemeConfig();
-        desktop = new FrameLayout(this);
-        try { desktop.setBackgroundColor(Color.parseColor(desktopConfig.optString("wallpaper_color", activeTheme.optString("wallpaper_color", "#123549")))); }
-        catch (Exception ignored) { desktop.setBackgroundColor(Color.rgb(18, 53, 73)); }
-        root.addView(desktop, new LinearLayout.LayoutParams(-1, 0, 1));
+    private void copyAssetTree(String assetPath, File target) throws Exception {
+        String[] children = getAssets().list(assetPath);
+        if (children != null && children.length > 0) {
+            if (!target.exists() && !target.mkdirs()) throw new Exception("Could not create " + target.getName());
+            for (String child : children) copyAssetTree(assetPath + "/" + child, new File(target, child));
+        } else {
+            File parent = target.getParentFile(); if (parent != null) parent.mkdirs();
+            try (InputStream in = getAssets().open(assetPath); FileOutputStream out = new FileOutputStream(target)) {
+                byte[] buffer = new byte[8192]; int n; while ((n = in.read(buffer)) > 0) out.write(buffer, 0, n);
+            }
+        }
+    }
 
-        LinearLayout wallpaperLabel = new LinearLayout(this);
-        wallpaperLabel.setOrientation(LinearLayout.VERTICAL);
-        wallpaperLabel.setPadding(dp(18), dp(18), dp(18), dp(18));
-        String displayName = getSharedPreferences("simpleos_setup", MODE_PRIVATE).getString("display_name", "");
-        String welcomeText = desktopConfig.optString("welcome_text", displayName.isEmpty() ? "Your space. Your apps." : "Welcome, " + displayName);
-        TextView welcome = text(welcomeText, 23, Color.WHITE);
-        welcome.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
-        wallpaperLabel.addView(welcome);
-        TextView sub = text(desktopConfig.optString("subtitle", "Simple OS runs inside the Simple app."), 13, Color.rgb(210, 229, 238));
-        wallpaperLabel.addView(sub);
-        FrameLayout.LayoutParams labelParams = new FrameLayout.LayoutParams(-2, -2, Gravity.TOP | Gravity.LEFT);
-        desktop.addView(wallpaperLabel, labelParams);
+    private final class SimpleNativeBridge {
+        @JavascriptInterface public String getDesktopConfig() {
+            try { return readFile(new File(osHome, "system/desktop.json")); } catch (Exception e) { return "{}"; }
+        }
+        @JavascriptInterface public String getThemeConfig() {
+            try { return readFile(new File(osHome, "themes/default.json")); } catch (Exception e) { return "{}"; }
+        }
+        @JavascriptInterface public String getOsPath() { return new File(osHome, "user").getAbsolutePath(); }
+        private File userFile(String relative) throws Exception {
+            File root = new File(osHome, "user").getCanonicalFile();
+            String clean = relative == null ? "" : relative.replace("\\\\", "/");
+            if (clean.startsWith("/") || clean.matches("(?i)^[a-z]:.*")) throw new Exception("Invalid file path.");
+            File result = new File(root, clean).getCanonicalFile();
+            if (!result.equals(root) && !result.getPath().startsWith(root.getPath() + File.separator)) throw new Exception("Invalid file path.");
+            return result;
+        }
+        @JavascriptInterface public String listFiles(String relative) {
+            org.json.JSONArray rows = new org.json.JSONArray();
+            try {
+                File folder = userFile(relative);
+                File[] files = folder.listFiles();
+                if (files != null) {
+                    java.util.Arrays.sort(files, (a,b) -> a.getName().compareToIgnoreCase(b.getName()));
+                    for (File file : files) {
+                        JSONObject row = new JSONObject();
+                        row.put("name", file.getName()); row.put("directory", file.isDirectory()); row.put("size", file.length());
+                        rows.put(row);
+                    }
+                }
+            } catch (Exception ignored) { }
+            return rows.toString();
+        }
+        @JavascriptInterface public String readTextFile(String relative) {
+            try { return readFile(userFile(relative)); } catch (Exception e) { return ""; }
+        }
+        @JavascriptInterface public boolean writeTextFile(String relative, String value) {
+            try { writeFile(userFile(relative), value == null ? "" : value); return true; } catch (Exception e) { return false; }
+        }
+        @JavascriptInterface public boolean createFolder(String relative) {
+            try { return userFile(relative).mkdirs(); } catch (Exception e) { return false; }
+        }
+        @JavascriptInterface public void pickFile() { runOnUiThread(() -> pickAnyFile()); }
+        @JavascriptInterface public void checkForOsUpdates() { runOnUiThread(() -> SimpleOSActivity.this.checkForOsUpdates()); }
+        @JavascriptInterface public void checkForApkUpdates() { runOnUiThread(() -> SimpleOSActivity.this.checkForUpdates()); }
+        @JavascriptInterface public void exitOs() { runOnUiThread(() -> finish()); }
+        @JavascriptInterface public String getInbox() {
+            try {
+                String token = SimpleOSSession.getAccessToken(SimpleOSActivity.this);
+                String userId = SimpleOSSession.getUserId(SimpleOSActivity.this);
+                if (token == null || token.isEmpty() || userId == null || userId.isEmpty()) return "[]";
+                return SimpleOSBackend.getInbox(token, userId).toString();
+            } catch (Exception e) { return "[]"; }
+        }
+        @JavascriptInterface public boolean sendSmail(String username, String subject, String body) {
+            try {
+                String token = SimpleOSSession.getAccessToken(SimpleOSActivity.this);
+                String userId = SimpleOSSession.getUserId(SimpleOSActivity.this);
+                if (token == null || token.isEmpty() || userId == null || userId.isEmpty()) return false;
+                JSONObject recipient = SimpleOSBackend.findProfileByUsername(token, username);
+                SimpleOSBackend.sendSmail(token, userId, recipient.getString("id"), subject, body);
+                return true;
+            } catch (Exception e) { return false; }
+        }
+    }
 
-        // The shortcut panel is a viewport, not an unbounded column. It always
-        // ends above the taskbar and scrolls when the desktop has more shortcuts.
-        ScrollView iconScroll = new ScrollView(this);
-        iconScroll.setFillViewport(false);
-        iconScroll.setClipToPadding(true);
-        iconScroll.setVerticalScrollBarEnabled(true);
-        LinearLayout icons = new LinearLayout(this);
-        icons.setOrientation(LinearLayout.VERTICAL);
-        icons.setPadding(dp(8), dp(8), dp(8), dp(8));
-        iconScroll.addView(icons, new ScrollView.LayoutParams(-1, -2));
-        FrameLayout.LayoutParams iconParams = new FrameLayout.LayoutParams(dp(116), -1, Gravity.TOP | Gravity.LEFT);
-        iconParams.topMargin = dp(112);
-        iconParams.bottomMargin = dp(8);
-        desktop.addView(iconScroll, iconParams);
-        populateDesktopShortcuts(icons);
-
-        taskbar = new LinearLayout(this);
-        taskbar.setGravity(Gravity.CENTER_VERTICAL);
-        taskbar.setPadding(dp(8), dp(4), dp(8), dp(4));
-        taskbar.setBackgroundColor(themeColor("panel_color", Color.rgb(8, 19, 33)));
-        Button start = button("Simple");
-        start.setTextColor(Color.WHITE);
-        start.setBackgroundTintList(android.content.res.ColorStateList.valueOf(themeColor("accent_color", ACCENT)));
-        taskbar.addView(start, new LinearLayout.LayoutParams(-2, dp(42)));
-        start.setOnClickListener(v -> showStartMenu(v));
-        Button settingsQuick = button("Settings");
-        settingsQuick.setTextColor(Color.WHITE);
-        taskbar.addView(settingsQuick, new LinearLayout.LayoutParams(-2, dp(42)));
-        settingsQuick.setOnClickListener(v -> openSettings());
-        Button osUpdateQuick = button("Update OS");
-        osUpdateQuick.setTextColor(Color.WHITE);
-        taskbar.addView(osUpdateQuick, new LinearLayout.LayoutParams(-2, dp(42)));
-        osUpdateQuick.setOnClickListener(v -> checkForOsUpdates());
-        HorizontalScrollView runningScroll = new HorizontalScrollView(this);
-        runningScroll.setHorizontalScrollBarEnabled(false);
-        runningScroll.setVerticalScrollBarEnabled(false);
-        runningScroll.setFillViewport(false);
-        taskbarWindows = new LinearLayout(this);
-        taskbarWindows.setGravity(Gravity.CENTER_VERTICAL);
-        runningScroll.addView(taskbarWindows, new ViewGroup.LayoutParams(-2, -1));
-        taskbar.addView(runningScroll, new LinearLayout.LayoutParams(0, dp(44), 1));
-        TextView status = text("Simple OS", 11, Color.LTGRAY);
-        taskbar.addView(status, new LinearLayout.LayoutParams(-2, -2));
-        Button exit = button("Exit OS");
-        taskbar.addView(exit, new LinearLayout.LayoutParams(-2, dp(42)));
-        exit.setOnClickListener(v -> finish());
-        root.addView(taskbar, new LinearLayout.LayoutParams(-1, dp(54)));
-
-        setContentView(root);
+    private void pickAnyFile() {
+        Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+        i.setType("*/*"); i.addCategory(Intent.CATEGORY_OPENABLE);
+        startActivityForResult(i, PICK_ANY_FILE);
     }
 
     private JSONObject readDesktopConfig() {
