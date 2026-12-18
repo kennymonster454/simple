@@ -27,6 +27,14 @@
   },
   "commands": [
     {
+      "id": "simple-os-launch",
+      "pattern": "^(oOS|os|os start|app command run simpleoOS)$",
+      "action": "launch-simple-os",
+      "platforms": [
+        "android"
+      ]
+    },
+    {
       "id": "browser-restore-setting",
       "pattern": "^browser restore (on|off)$",
       "action": "browser-session-setting",

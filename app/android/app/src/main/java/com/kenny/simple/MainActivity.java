@@ -519,11 +519,6 @@ public class MainActivity extends Activity {
         command.setText(""); line("> "+raw); executeLine(raw);
     }
     private void executeLine(String raw) {
-        String direct = raw == null ? "" : raw.trim();
-        if (direct.equalsIgnoreCase("simpleoOS") || direct.equalsIgnoreCase("simple os") || direct.equalsIgnoreCase("simple os start") || direct.equalsIgnoreCase("simple app command run simpleoOS")) {
-            startActivity(new Intent(this, SimpleOSActivity.class));
-            return;
-        }
         String s=correctSpelling(clean(raw));
         if(s.isEmpty()) { showHelp(); return; }
         try {
@@ -546,6 +541,7 @@ public class MainActivity extends Activity {
     }
     private void execute(String a,Matcher m) throws Exception {
         switch(a) {
+            case "launch-simple-os": startActivity(new Intent(this, SimpleOSActivity.class)); break;
             case "help": showHelp(); break;
             case "mcp": handleMcpCommand(m.group()); break;
             case "version": line("Simple Android "+profile.optString("profileVersion","1.0")+" (PowerShell source "+profile.optString("sourceVersion","unknown")+")"); break;
