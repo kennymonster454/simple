@@ -3,7 +3,7 @@
   "formatVersion": 1,
   "name": "Simple",
   "sourceVersion": "3.7.1",
-  "profileVersion": "1.0.15",
+  "profileVersion": "1.0.16",
   "description": "Simple Android-native profile with profile-driven command aliases, spelling correction, browser shortcuts and Easter eggs, automatic profile migration, browser session restoration, HTML page creation, and on-demand MCP access.",
   "aliases": {
     "shwo": "show",
@@ -618,6 +618,12 @@
       "trigger": "deep fried peanut butter banana sandwich",
       "title": "ALF · Suspicious Minds",
       "html": "<!doctype html><html><head><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><meta name=\"theme-color\" content=\"#392313\"><title>ALF · Suspicious Minds</title><style>*{box-sizing:border-box}body{margin:0;background:linear-gradient(145deg,#20150f,#56351d);color:#fff4e6;font-family:Arial,sans-serif}.wrap{max-width:720px;margin:auto;padding:34px 22px}.tag{color:#ffc36a;text-transform:uppercase;letter-spacing:.18em;font-size:12px;font-weight:bold}.card{margin-top:22px;padding:24px;border:1px solid #ffffff30;border-radius:18px;background:#160e0bc9}h1{font-size:clamp(34px,8vw,56px);line-height:1.02;margin:12px 0}h2{color:#ffc36a;margin-bottom:8px}.muted{color:#d8c5b4;line-height:1.6}.episode{font-size:20px;font-weight:bold}.link{display:inline-block;margin-top:18px;padding:13px 17px;border-radius:10px;background:#ffc36a;color:#26160c;text-decoration:none;font-weight:bold}.foot{margin-top:24px;color:#c1a990;font-size:12px}</style></head><body><main class=\"wrap\"><div class=\"tag\">Simple Browser Easter egg</div><h1>Well, that's a sandwich.</h1><p class=\"muted\">You found the ALF deep-fried peanut butter and banana sandwich Easter egg.</p><section class=\"card\"><div class=\"tag\">ALF · Season 3, Episode 15</div><h2>Suspicious Minds</h2><p class=\"episode\">Originally aired January 23, 1989</p><p class=\"muted\">In this episode, ALF brings up the deep-fried peanut butter and banana sandwich associated with Elvis Presley. It's a wonderfully strange bit of ALF food humor.</p><a class=\"link\" href=\"https://www.imdb.com/title/tt0504446/\">View episode on IMDb</a></section><p class=\"foot\">This page is loaded from simple-profile.sprof — no Java Easter egg required.</p></main></body></html>"
+    },
+    {
+      "id": "uzi-sandwich-question",
+      "trigger": "why are you eating a deep fried peanut butter banana sandwich",
+      "title": "Uzi Questions M",
+      "html": "<!doctype html><html><head><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><meta name=\"theme-color\" content=\"#21152f\"><title>Uzi Questions M</title><style>*{box-sizing:border-box}body{margin:0;min-height:100vh;background:radial-gradient(ellipse at top,#49305e,#171321 70%);color:#f5efff;font-family:Arial,sans-serif;display:grid;place-items:center;padding:24px}.scene{width:min(100%,620px);padding:28px;border:1px solid #ffffff30;border-radius:22px;background:#100d19e8;box-shadow:0 20px 70px #0008}.tag{color:#c8a4ff;text-transform:uppercase;letter-spacing:.18em;font-size:12px;font-weight:bold}h1{font-size:clamp(30px,8vw,48px);margin:12px 0 24px}.line{padding:16px 18px;border-radius:14px;margin:12px 0;line-height:1.5}.uzi{background:#39254f;border-left:4px solid #bd8cff}.m{background:#252333;border-left:4px solid #9a91b5}.who{font-weight:bold;color:#d9bdff;display:block;margin-bottom:5px}.footer{color:#a99bb9;font-size:12px;margin-top:22px}</style></head><body><main class=\"scene\"><div class=\"tag\">Simple Browser · Hidden scene</div><h1>The Sandwich Question</h1><div class=\"line uzi\"><span class=\"who\">Uzi</span>M. Why are you eating a deep-fried peanut butter banana sandwich?</div><div class=\"line m\"><span class=\"who\">M</span>Because it looked delicious. Is that a problem?</div><div class=\"line uzi\"><span class=\"who\">Uzi</span>It's practically a science experiment with bread.</div><div class=\"line m\"><span class=\"who\">M</span>Want a bite?</div><div class=\"footer\">A little sandwich-related surprise from Simple.</div></main></body></html>"
     }
   ]
 }
