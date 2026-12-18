@@ -57,9 +57,9 @@ jobs:
         run: |
           mkdir -p release
           cp app/android/app/build/outputs/apk/release/app-release.apk release/Simple-Android-2.2.3.apk
-          test -s release/Simple-Android-2.2.2.apk
-          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose release/Simple-Android-2.2.2.apk
-          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --print-certs release/Simple-Android-2.2.2.apk
+          test -s release/Simple-Android-2.2.3.apk
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose release/Simple-Android-2.2.3.apk
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --print-certs release/Simple-Android-2.2.3.apk
       - name: Publish Android APK
         uses: softprops/action-gh-release@v2
         with:
@@ -69,5 +69,5 @@ jobs:
             Simple Android v2.2.3 fixes Simple Accounts sign-up and sign-in, adds a visible Simple OS Settings button, and includes the in-app Simple OS desktop.
             This APK is signed with the persistent Simple release key so later
             releases signed with the same key can install as updates and retain app data.
-          files: release/Simple-Android-2.2.2.apk
+          files: release/Simple-Android-2.2.3.apk
           make_latest: true
