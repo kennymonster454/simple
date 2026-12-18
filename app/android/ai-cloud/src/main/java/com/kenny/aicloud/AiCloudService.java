@@ -60,7 +60,7 @@ public class AiCloudService extends Service {
     }
     private void respond(OutputStream out,int code,String label,String body)throws IOException{
         byte[] bytes=body.getBytes(StandardCharsets.UTF_8);
-        out.write(("HTTP/1.1 "+code+" "+label+"\r\nContent-Type: application/json; charset=utf-8\r\nContent-Length: "+bytes.length+"\r\nConnection: close\r\n\r\n").getBytes(StandardCharsets.US_ASCII));
+        out.write(("HTTP/1.1 "+code+" "+label+"\r\nContent-Type: application/json; charset=utf-8\r\nContent-Length: "+bytes.length+"\r\nAccess-Control-Allow-Origin: *\r\nAccess-Control-Allow-Headers: Content-Type, Authorization\r\nAccess-Control-Allow-Methods: GET, POST, OPTIONS\r\nConnection: close\r\n\r\n").getBytes(StandardCharsets.US_ASCII));
         out.write(bytes);out.flush();
     }
     private void handle(Socket socket){
@@ -68,7 +68,7 @@ public class AiCloudService extends Service {
             client.setSoTimeout(180000);InputStream in=client.getInputStream();OutputStream out=client.getOutputStream();
             String request=readLine(in);if(request.isEmpty())return;String[] parts=request.split(" ");String method=parts[0],path=parts.length>1?parts[1]:"";int length=0;String h;
             while(!(h=readLine(in)).isEmpty()){int colon=h.indexOf(':');if(colon>0&&h.substring(0,colon).trim().equalsIgnoreCase("Content-Length"))length=Integer.parseInt(h.substring(colon+1).trim());}
-            SharedPreferences prefs=getSharedPreferences(PREFS,MODE_PRIVATE);
+            if("OPTIONS".equals(method)){respond(out,200,"OK","{}");return;}\n            SharedPreferences prefs=getSharedPreferences(PREFS,MODE_PRIVATE);
             if("GET".equals(method)&&"/status".equals(path)){
                 String mode=prefs.getString("mcp_mode","Simple MCP");
                 JSONObject s=new JSONObject();s.put("active",prefs.getBoolean("active",false));s.put("provider",prefs.getString("provider",""));s.put("model",prefs.getString("model",""));s.put("port",PORT);s.put("mode",mode);
@@ -232,7 +232,7 @@ public class AiCloudService extends Service {
         return RobloxOpenCloud.call(name,args,universe,apiKey);
     }
     private void writeSse(OutputStream out,String answer)throws Exception{
-        out.write("HTTP/1.1 200 OK\r\nContent-Type: text/event-stream; charset=utf-8\r\nCache-Control: no-cache\r\nConnection: close\r\n\r\n".getBytes(StandardCharsets.US_ASCII));out.flush();
+        out.write("HTTP/1.1 200 OK\r\nContent-Type: text/event-stream; charset=utf-8\r\nAccess-Control-Allow-Origin: *\r\nAccess-Control-Allow-Headers: Content-Type, Authorization\r\nAccess-Control-Allow-Methods: GET, POST, OPTIONS\r\nCache-Control: no-cache\r\nConnection: close\r\n\r\n".getBytes(StandardCharsets.US_ASCII));out.flush();
         // Small text chunks preserve the streaming response contract after any MCP tool round-trips.
         for(int i=0;i<answer.length();i+=24){String part=answer.substring(i,Math.min(answer.length(),i+24));
             JSONObject chunk=new JSONObject().put("choices",new JSONArray().put(new JSONObject().put("delta",new JSONObject().put("content",part))));
