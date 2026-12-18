@@ -42,6 +42,7 @@ import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.text.DateFormat;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.Date;
 import java.util.Locale;
 import java.util.zip.ZipEntry;
@@ -60,6 +61,8 @@ public class SimpleOSActivity extends Activity {
     private File osHome;
     private int windowCount = 0;
     private final ArrayList<View> openWindows = new ArrayList<>();
+    private LinearLayout taskbarWindows;
+    private final HashMap<View, Button> windowButtons = new HashMap<>();
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
@@ -135,19 +138,21 @@ public class SimpleOSActivity extends Activity {
         FrameLayout.LayoutParams labelParams = new FrameLayout.LayoutParams(-2, -2, Gravity.TOP | Gravity.LEFT);
         desktop.addView(wallpaperLabel, labelParams);
 
+        // The shortcut panel is a viewport, not an unbounded column. It always
+        // ends above the taskbar and scrolls when the desktop has more shortcuts.
+        ScrollView iconScroll = new ScrollView(this);
+        iconScroll.setFillViewport(false);
+        iconScroll.setClipToPadding(true);
+        iconScroll.setVerticalScrollBarEnabled(true);
         LinearLayout icons = new LinearLayout(this);
         icons.setOrientation(LinearLayout.VERTICAL);
-        icons.setPadding(dp(10), dp(8), dp(10), dp(8));
-        FrameLayout.LayoutParams iconParams = new FrameLayout.LayoutParams(dp(104), -2, Gravity.TOP | Gravity.LEFT);
+        icons.setPadding(dp(8), dp(8), dp(8), dp(8));
+        iconScroll.addView(icons, new ScrollView.LayoutParams(-1, -2));
+        FrameLayout.LayoutParams iconParams = new FrameLayout.LayoutParams(dp(116), -1, Gravity.TOP | Gravity.LEFT);
         iconParams.topMargin = dp(112);
-        desktop.addView(icons, iconParams);
-        addDesktopIcon(icons, "Files", "Browse storage", () -> openFiles());
-        addDesktopIcon(icons, "Notes", "Write a note", () -> openNotes(null));
-        addDesktopIcon(icons, "Smail", "Simple messages", () -> openSmail());
-        addDesktopIcon(icons, "Browser", "Open a web page", () -> openBrowser("https://www.google.com"));
-        addDesktopIcon(icons, "Terminal", "Simple OS commands", () -> openTerminal());
-        addDesktopIcon(icons, "Apps", "Open a .simple app", () -> pickSimpleApp());
-        addDesktopIcon(icons, "Settings", "OS information", () -> openSettings());
+        iconParams.bottomMargin = dp(8);
+        desktop.addView(iconScroll, iconParams);
+        populateDesktopShortcuts(icons);
 
         taskbar = new LinearLayout(this);
         taskbar.setGravity(Gravity.CENTER_VERTICAL);
@@ -162,8 +167,16 @@ public class SimpleOSActivity extends Activity {
         settingsQuick.setTextColor(Color.WHITE);
         taskbar.addView(settingsQuick, new LinearLayout.LayoutParams(-2, dp(42)));
         settingsQuick.setOnClickListener(v -> openSettings());
-        TextView status = text("  Simple OS  ·  " + osHome.getName(), 12, Color.LTGRAY);
-        taskbar.addView(status, new LinearLayout.LayoutParams(0, -2, 1));
+        ScrollView runningScroll = new ScrollView(this);
+        runningScroll.setHorizontalScrollBarEnabled(false);
+        runningScroll.setVerticalScrollBarEnabled(false);
+        runningScroll.setFillViewport(false);
+        taskbarWindows = new LinearLayout(this);
+        taskbarWindows.setGravity(Gravity.CENTER_VERTICAL);
+        runningScroll.addView(taskbarWindows, new ScrollView.LayoutParams(-2, -1));
+        taskbar.addView(runningScroll, new LinearLayout.LayoutParams(0, dp(44), 1));
+        TextView status = text("Simple OS", 11, Color.LTGRAY);
+        taskbar.addView(status, new LinearLayout.LayoutParams(-2, -2));
         Button exit = button("Exit OS");
         taskbar.addView(exit, new LinearLayout.LayoutParams(-2, dp(42)));
         exit.setOnClickListener(v -> finish());
@@ -203,27 +216,93 @@ public class SimpleOSActivity extends Activity {
     }
 
     private String iconFor(String name) {
-        if (name.equals("Files")) return "▣";
-        if (name.equals("Notes")) return "▤";
-        if (name.equals("Smail")) return "✉";
-        if (name.equals("Browser")) return "◎";
-        if (name.equals("Terminal")) return ">_";
-        if (name.equals("Apps")) return "▦";
+        try {
+            File icons = new File(osHome, "resources/icons.json");
+            if (icons.isFile()) {
+                JSONObject map = new JSONObject(readFile(icons));
+                String value = map.optString(name.toLowerCase(Locale.ROOT), "");
+                if (!value.isEmpty()) return value;
+            }
+        } catch (Exception ignored) { }
+        if (name.equalsIgnoreCase("Files")) return "▣";
+        if (name.equalsIgnoreCase("Notes")) return "▤";
+        if (name.equalsIgnoreCase("Smail")) return "✉";
+        if (name.equalsIgnoreCase("Browser")) return "◎";
+        if (name.equalsIgnoreCase("Terminal")) return ">_";
+        if (name.equalsIgnoreCase("Apps") || name.equalsIgnoreCase("Simple Apps")) return "▦";
         return "⚙";
     }
 
+    private org.json.JSONArray readAppCatalog() {
+        try {
+            File catalog = new File(osHome, "apps/catalog.json");
+            if (catalog.isFile()) return new JSONObject(readFile(catalog)).optJSONArray("apps");
+        } catch (Exception ignored) { }
+        return null;
+    }
+
+    private void populateDesktopShortcuts(LinearLayout icons) {
+        org.json.JSONArray apps = readAppCatalog();
+        if (apps == null || apps.length() == 0) {
+            addDesktopIcon(icons, "Files", "Browse storage", () -> openFiles());
+            addDesktopIcon(icons, "Notes", "Write a note", () -> openNotes(null));
+            addDesktopIcon(icons, "Smail", "Simple messages", () -> openSmail());
+            addDesktopIcon(icons, "Browser", "Open a web page", () -> openBrowser("https://www.google.com"));
+            addDesktopIcon(icons, "Terminal", "Simple OS commands", () -> openTerminal());
+            addDesktopIcon(icons, "Apps", "Open a .simple app", () -> pickSimpleApp());
+            addDesktopIcon(icons, "Settings", "OS information", () -> openSettings());
+            return;
+        }
+        for (int i = 0; i < apps.length(); i++) {
+            JSONObject app = apps.optJSONObject(i);
+            if (app == null || !app.optBoolean("desktop", true)) continue;
+            String name = app.optString("name", "App");
+            String description = app.optString("description", "Open " + name);
+            String entry = app.optString("entry", "");
+            addDesktopIcon(icons, name, description, () -> launchBuiltin(entry));
+        }
+    }
+
+    private void launchBuiltin(String entry) {
+        switch (entry) {
+            case "native:files": openFiles(); break;
+            case "native:notes": openNotes(null); break;
+            case "native:smail": openSmail(); break;
+            case "native:browser": openBrowser("https://www.google.com"); break;
+            case "native:terminal": openTerminal(); break;
+            case "native:settings": openSettings(); break;
+            case "native:simple-apps": pickSimpleApp(); break;
+            default:
+                Toast.makeText(this, "This app entry is not supported by this SimpleOS engine.", Toast.LENGTH_LONG).show();
+                break;
+        }
+    }
+
     private void showStartMenu(View anchor) {
-        String[] choices = {"Files", "Notes", "Smail", "Browser", "Terminal", "Open .simple app", "Settings"};
-        new AlertDialog.Builder(this).setTitle("Simple OS").setItems(choices, (d, which) -> {
-            switch (which) {
-                case 0: openFiles(); break;
-                case 1: openNotes(null); break;
-                case 2: openSmail(); break;
-                case 3: openBrowser("https://www.google.com"); break;
-                case 4: openTerminal(); break;
-                case 5: pickSimpleApp(); break;
-                default: openSettings(); break;
-            }
+        org.json.JSONArray apps = readAppCatalog();
+        ArrayList<String> labels = new ArrayList<>();
+        ArrayList<String> entries = new ArrayList<>();
+        if (apps != null) for (int i = 0; i < apps.length(); i++) {
+            JSONObject app = apps.optJSONObject(i);
+            if (app == null) continue;
+            labels.add(app.optString("name", "App"));
+            entries.add(app.optString("entry", ""));
+        }
+        if (labels.isEmpty()) {
+            labels.add("Files"); entries.add("native:files");
+            labels.add("Notes"); entries.add("native:notes");
+            labels.add("Smail"); entries.add("native:smail");
+            labels.add("Browser"); entries.add("native:browser");
+            labels.add("Terminal"); entries.add("native:terminal");
+            labels.add("Simple Apps"); entries.add("native:simple-apps");
+            labels.add("Settings"); entries.add("native:settings");
+        }
+        labels.add("Exit Simple OS");
+        entries.add("native:exit");
+        new AlertDialog.Builder(this).setTitle("Start").setItems(labels.toArray(new String[0]), (d, which) -> {
+            String entry = entries.get(which);
+            if ("native:exit".equals(entry)) finish();
+            else launchBuiltin(entry);
         }).show();
     }
 
@@ -242,7 +321,10 @@ public class SimpleOSActivity extends Activity {
         titleBar.addView(caption, new LinearLayout.LayoutParams(0, dp(42), 1));
         Button minimize = button("—");
         minimize.setTextColor(Color.WHITE);
-        titleBar.addView(minimize, new LinearLayout.LayoutParams(dp(42), dp(38)));
+        titleBar.addView(minimize, new LinearLayout.LayoutParams(dp(38), dp(38)));
+        Button maximize = button("□");
+        maximize.setTextColor(Color.WHITE);
+        titleBar.addView(maximize, new LinearLayout.LayoutParams(dp(38), dp(38)));
         Button close = button("×");
         close.setTextColor(Color.WHITE);
         titleBar.addView(close, new LinearLayout.LayoutParams(dp(42), dp(38)));
@@ -269,8 +351,40 @@ public class SimpleOSActivity extends Activity {
         openWindows.add(shell);
         shell.bringToFront();
 
+        Button taskButton = button(title);
+        taskButton.setTextSize(11);
+        taskButton.setTextColor(Color.WHITE);
+        taskButton.setBackgroundTintList(android.content.res.ColorStateList.valueOf(Color.rgb(35, 59, 82)));
+        if (taskbarWindows != null) taskbarWindows.addView(taskButton, new LinearLayout.LayoutParams(-2, dp(38)));
+        windowButtons.put(shell, taskButton);
+        taskButton.setOnClickListener(v -> {
+            if (shell.getVisibility() == View.VISIBLE && shell.isShown()) shell.setVisibility(View.GONE);
+            else { shell.setVisibility(View.VISIBLE); shell.bringToFront(); }
+        });
         minimize.setOnClickListener(v -> shell.setVisibility(View.GONE));
-        close.setOnClickListener(v -> { desktop.removeView(shell); openWindows.remove(shell); });
+        final FrameLayout.LayoutParams[] restore = new FrameLayout.LayoutParams[] {(FrameLayout.LayoutParams) shell.getLayoutParams()};
+        final boolean[] maximized = new boolean[] {false};
+        maximize.setOnClickListener(v -> {
+            if (!maximized[0]) {
+                FrameLayout.LayoutParams current = (FrameLayout.LayoutParams) shell.getLayoutParams();
+                restore[0] = new FrameLayout.LayoutParams(current);
+                FrameLayout.LayoutParams full = new FrameLayout.LayoutParams(-1, -1);
+                shell.setLayoutParams(full);
+                maximized[0] = true;
+                maximize.setText("❐");
+            } else {
+                shell.setLayoutParams(new FrameLayout.LayoutParams(restore[0]));
+                maximized[0] = false;
+                maximize.setText("□");
+            }
+            shell.bringToFront();
+        });
+        close.setOnClickListener(v -> {
+            desktop.removeView(shell);
+            openWindows.remove(shell);
+            Button running = windowButtons.remove(shell);
+            if (running != null && taskbarWindows != null) taskbarWindows.removeView(running);
+        });
         shell.setOnClickListener(v -> shell.bringToFront());
 
         titleBar.setOnTouchListener(new View.OnTouchListener() {
