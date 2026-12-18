@@ -1200,9 +1200,16 @@ public class SimpleOSActivity extends Activity {
             } else if (requestCode == PICK_ANY_FILE) {
                 String name = uri.getLastPathSegment() == null ? "Imported file" : uri.getLastPathSegment();
                 String clean = safeName(name);
-                File target = new File(osHome, clean);
-                writeFile(target, readUri(uri));
+                File userRoot = new File(osHome, "user");
+                File target = new File(userRoot, clean);
+                try (InputStream in = getContentResolver().openInputStream(uri);
+                     OutputStream out = new FileOutputStream(target)) {
+                    if (in == null) throw new Exception("The selected file could not be opened.");
+                    byte[] buffer = new byte[8192]; int n;
+                    while ((n = in.read(buffer)) > 0) out.write(buffer, 0, n);
+                }
                 Toast.makeText(this, "Imported " + clean, Toast.LENGTH_SHORT).show();
+                if (desktopWebView != null) desktopWebView.evaluateJavascript("window.dispatchEvent(new Event('simple-files-updated'))", null);
             }
         } catch (Exception e) {
             Toast.makeText(this, "Could not open file: " + e.getMessage(), Toast.LENGTH_LONG).show();
