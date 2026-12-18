@@ -130,6 +130,7 @@ public class SimpleOSActivity extends Activity {
         desktop.addView(icons, iconParams);
         addDesktopIcon(icons, "Files", "Browse storage", () -> openFiles());
         addDesktopIcon(icons, "Notes", "Write a note", () -> openNotes(null));
+        addDesktopIcon(icons, "Smail", "Simple messages", () -> openSmail());
         addDesktopIcon(icons, "Browser", "Open a web page", () -> openBrowser("https://www.google.com"));
         addDesktopIcon(icons, "Terminal", "Simple OS commands", () -> openTerminal());
         addDesktopIcon(icons, "Apps", "Open a .simple app", () -> pickSimpleApp());
@@ -187,6 +188,7 @@ public class SimpleOSActivity extends Activity {
     private String iconFor(String name) {
         if (name.equals("Files")) return "▣";
         if (name.equals("Notes")) return "▤";
+        if (name.equals("Smail")) return "✉";
         if (name.equals("Browser")) return "◎";
         if (name.equals("Terminal")) return ">_";
         if (name.equals("Apps")) return "▦";
@@ -194,14 +196,15 @@ public class SimpleOSActivity extends Activity {
     }
 
     private void showStartMenu(View anchor) {
-        String[] choices = {"Files", "Notes", "Browser", "Terminal", "Open .simple app", "Settings"};
+        String[] choices = {"Files", "Notes", "Smail", "Browser", "Terminal", "Open .simple app", "Settings"};
         new AlertDialog.Builder(this).setTitle("Simple OS").setItems(choices, (d, which) -> {
             switch (which) {
                 case 0: openFiles(); break;
                 case 1: openNotes(null); break;
-                case 2: openBrowser("https://www.google.com"); break;
-                case 3: openTerminal(); break;
-                case 4: pickSimpleApp(); break;
+                case 2: openSmail(); break;
+                case 3: openBrowser("https://www.google.com"); break;
+                case 4: openTerminal(); break;
+                case 5: pickSimpleApp(); break;
                 default: openSettings(); break;
             }
         }).show();
@@ -437,6 +440,116 @@ public class SimpleOSActivity extends Activity {
         addWindow("Terminal", box, 490, 420);
     }
 
+
+    private void openSmail() {
+        String token = SimpleOSSession.getAccessToken(this);
+        String userId = SimpleOSSession.getUserId(this);
+        if (token == null || token.isEmpty() || userId == null || userId.isEmpty()) {
+            new AlertDialog.Builder(this).setTitle("Smail")
+                .setMessage("Sign in to Simple Accounts to use Smail.")
+                .setPositiveButton("Sign in", (d,w) -> showAccountDialog()).setNegativeButton("Cancel", null).show();
+            return;
+        }
+        LinearLayout box = appContent();
+        TextView heading = text("Smail inbox · username@smail.simple", 13, Color.DKGRAY);
+        box.addView(heading);
+        LinearLayout actions = new LinearLayout(this);
+        Button compose = button("Compose");
+        Button refresh = button("Refresh");
+        actions.addView(compose, new LinearLayout.LayoutParams(0, dp(44), 1));
+        actions.addView(refresh, new LinearLayout.LayoutParams(0, dp(44), 1));
+        box.addView(actions);
+        LinearLayout listing = new LinearLayout(this);
+        listing.setOrientation(LinearLayout.VERTICAL);
+        ScrollView scroll = new ScrollView(this);
+        scroll.addView(listing);
+        box.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
+        Runnable load = () -> new Thread(() -> {
+            try {
+                org.json.JSONArray messages = SimpleOSBackend.getInbox(token, userId);
+                runOnUiThread(() -> {
+                    listing.removeAllViews();
+                    if (messages.length() == 0) listing.addView(text("Your inbox is empty.", 13, Color.DKGRAY));
+                    for (int i = 0; i < messages.length(); i++) {
+                        JSONObject message = messages.optJSONObject(i);
+                        if (message == null) continue;
+                        String subject = message.optString("subject", "(no subject)");
+                        String senderId = message.optString("sender_id", "");
+                        String messageId = message.optString("id", "");
+                        boolean unread = message.isNull("read_at");
+                        Button row = button((unread ? "●  " : "○  ") + subject + "\nFrom: " + senderId.substring(0, Math.min(8, senderId.length())));
+                        row.setGravity(Gravity.LEFT | Gravity.CENTER_VERTICAL);
+                        listing.addView(row, new LinearLayout.LayoutParams(-1, dp(58)));
+                        row.setOnClickListener(v -> new Thread(() -> {
+                            try {
+                                JSONObject sender = SimpleOSBackend.getProfile(token, senderId);
+                                if (unread) SimpleOSBackend.markSmailRead(token, userId, messageId);
+                                String detail = "From: " + sender.optString("smail_address", sender.optString("username", "Simple Account"))
+                                    + "\nSubject: " + subject + "\n\n" + message.optString("body", "");
+                                runOnUiThread(() -> showTextWindow("Smail · " + subject, detail));
+                            } catch (Exception e) {
+                                String error = e.getMessage() == null ? "Could not open message." : e.getMessage();
+                                runOnUiThread(() -> Toast.makeText(this, error, Toast.LENGTH_LONG).show());
+                            }
+                        }, "Smail-Read").start());
+                    }
+                });
+            } catch (Exception e) {
+                String error = e.getMessage() == null ? "Could not load Smail." : e.getMessage();
+                runOnUiThread(() -> Toast.makeText(this, error, Toast.LENGTH_LONG).show());
+            }
+        }, "Smail-Inbox").start();
+        compose.setOnClickListener(v -> showComposeSmail(token, userId, load));
+        refresh.setOnClickListener(v -> load.run());
+        load.run();
+        addWindow("Smail", box, 500, 520);
+    }
+
+    private void showComposeSmail(String token, String userId, Runnable refreshInbox) {
+        LinearLayout form = new LinearLayout(this);
+        form.setOrientation(LinearLayout.VERTICAL);
+        form.setPadding(dp(18), dp(8), dp(18), 0);
+        EditText recipient = new EditText(this);
+        recipient.setSingleLine(true);
+        recipient.setHint("Recipient username");
+        form.addView(recipient);
+        EditText subject = new EditText(this);
+        subject.setSingleLine(true);
+        subject.setHint("Subject");
+        form.addView(subject);
+        EditText body = new EditText(this);
+        body.setGravity(Gravity.TOP | Gravity.LEFT);
+        body.setMinLines(5);
+        body.setHint("Write your Smail message...");
+        form.addView(body);
+        AlertDialog dialog = new AlertDialog.Builder(this).setTitle("New Smail")
+            .setView(form).setNegativeButton("Cancel", null).setPositiveButton("Send", null).create();
+        dialog.setOnShowListener(ignored -> dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
+            String to = recipient.getText().toString().trim().toLowerCase(Locale.ROOT);
+            String title = subject.getText().toString().trim();
+            String message = body.getText().toString();
+            if (!to.matches("[a-z0-9_]{3,24}") || message.trim().isEmpty()) {
+                Toast.makeText(this, "Enter a valid username and a message.", Toast.LENGTH_LONG).show();
+                return;
+            }
+            dialog.dismiss();
+            new Thread(() -> {
+                try {
+                    JSONObject profile = SimpleOSBackend.findProfileByUsername(token, to);
+                    SimpleOSBackend.sendSmail(token, userId, profile.getString("id"), title, message);
+                    runOnUiThread(() -> {
+                        Toast.makeText(this, "Smail sent to " + profile.optString("smail_address", to + "@smail.simple"), Toast.LENGTH_LONG).show();
+                        refreshInbox.run();
+                    });
+                } catch (Exception e) {
+                    String error = e.getMessage() == null ? "Smail could not be sent." : e.getMessage();
+                    runOnUiThread(() -> new AlertDialog.Builder(this).setTitle("Smail").setMessage(error).setPositiveButton("OK", null).show());
+                }
+            }, "Smail-Send").start();
+        }));
+        dialog.show();
+    }
+
     private void openSettings() {
         LinearLayout box = appContent();
         String username = getSharedPreferences("simpleos_setup", MODE_PRIVATE).getString("username", "");
@@ -560,6 +673,9 @@ public class SimpleOSActivity extends Activity {
                 SimpleOSSession.save(this, access, refresh, user.optString("id", ""));
                 getSharedPreferences("simpleos_setup", MODE_PRIVATE).edit().putString("username", username).apply();
                 JSONObject profile = SimpleOSBackend.getProfile(access, user.optString("id", ""));
+                JSONObject cloudSettings = SimpleOSBackend.loadPreferences(access, user.optString("id", ""));
+                String cloudDisplayName = cloudSettings.optString("display_name", "");
+                if (!cloudDisplayName.isEmpty()) getSharedPreferences("simpleos_setup", MODE_PRIVATE).edit().putString("display_name", cloudDisplayName).apply();
                 String address = profile.optString("smail_address", username + "@smail.simple");
                 runOnUiThread(() -> new AlertDialog.Builder(this).setTitle("Signed in")
                     .setMessage("Connected to Simple Accounts as " + address).setPositiveButton("OK", null).show());
