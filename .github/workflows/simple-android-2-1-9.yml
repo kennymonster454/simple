@@ -1,4 +1,4 @@
-name: Simple Android 2.1.9 Signed Release
+name: Simple Android 2.2.0 Signed Release
 
 on:
   push:
@@ -73,17 +73,17 @@ jobs:
           APK="app/android/app/build/outputs/apk/release/app-release.apk"
           test -s "$APK"
           "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose "$APK"
-          "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging "$APK" | grep -E "package: name='com.kenny.simple' versionCode='219' versionName='2.1.9'"
+          "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging "$APK" | grep -E "package: name='com.kenny.simple' versionCode='220' versionName='2.2.0'"
 
       - name: Prepare artifact
         run: |
           mkdir -p release-output
-          cp app/android/app/build/outputs/apk/release/app-release.apk release-output/Simple-Android-2.1.9.apk
+          cp app/android/app/build/outputs/apk/release/app-release.apk release-output/Simple-Android-2.2.0.apk
 
       - name: Upload signed APK
         uses: actions/upload-artifact@v4
         with:
-          name: Simple-Android-2.1.9-SIGNED-APK
+          name: Simple-Android-2.2.0-SIGNED-APK
           path: release-output/Simple-Android-2.1.9.apk
           if-no-files-found: error
           retention-days: 14
