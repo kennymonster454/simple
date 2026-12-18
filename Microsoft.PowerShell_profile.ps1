@@ -1,6 +1,6 @@
 # SIMPLE LANGUAGE
 # SIMPLE COMMAND SYSTEM - CREATED BY KENNY
-# VERSION 3.7.1
+# VERSION 3.7.2
 function simple {
     param(
         [Parameter(ValueFromRemainingArguments=$true)]
@@ -39,7 +39,8 @@ function simple {
         }
     }
 
-    # Correct only command words at the start; never rewrite paths, names, or say-text.
+    # Ask before correcting likely command typos. Paths, filenames, and say-text are left alone.
+    $global:SimpleCorrectionDeclined = $false
     if ($SimpleArgs.Count -gt 0 -and $SimpleArgs[0] -notmatch '^(?i)say$') {
         $fixes = @{
             "shwo"="show"; "sho"="show"; "opn"="open"; "opne"="open";
@@ -47,24 +48,23 @@ function simple {
             "foldrs"="folders"; "folers"="folders"; "progams"="programs";
             "calclator"="calculator"; "calculater"="calculator";
             "notpad"="notepad"; "creat"="create"; "foler"="folder";
-            "tim"="time"; "comand"="command"; "comands"="commands"
+            "tim"="time"; "comand"="command"; "comands"="commands";
+            "prnit"="print"; "pritn"="print"; "vektor"="vector";
+            "udpate"="update"; "updte"="update"; "locahost"="localhost"
         }
-        $firstWord = $SimpleArgs[0].ToLowerInvariant()
-        if ($fixes.ContainsKey($firstWord)) {
-            $SimpleArgs[0] = $fixes[$firstWord]
-            Write-Host ("SIMPLE spelling fix: " + $firstWord + " -> " + $SimpleArgs[0]) -ForegroundColor Yellow
-        }
-        if ($SimpleArgs.Count -gt 1 -and $SimpleArgs[0].ToLowerInvariant() -in @("show","open","go","create")) {
-            $secondWord = $SimpleArgs[1].ToLowerInvariant()
-            if ($fixes.ContainsKey($secondWord)) {
-                $SimpleArgs[1] = $fixes[$secondWord]
-                Write-Host ("SIMPLE spelling fix: " + $secondWord + " -> " + $SimpleArgs[1]) -ForegroundColor Yellow
-            }
-            if ($SimpleArgs.Count -gt 2 -and (($SimpleArgs[0].ToLowerInvariant() -eq "show" -and $SimpleArgs[1].ToLowerInvariant() -eq "my") -or ($SimpleArgs[0].ToLowerInvariant() -eq "create" -and $SimpleArgs[1].ToLowerInvariant() -eq "a"))) {
-                $thirdWord = $SimpleArgs[2].ToLowerInvariant()
-                if ($fixes.ContainsKey($thirdWord)) {
-                    $SimpleArgs[2] = $fixes[$thirdWord]
-                    Write-Host ("SIMPLE spelling fix: " + $thirdWord + " -> " + $SimpleArgs[2]) -ForegroundColor Yellow
+        $candidateIndexes = @(0)
+        if ($SimpleArgs.Count -gt 1 -and $SimpleArgs[0].ToLowerInvariant() -in @("show","open","go","create","find")) { $candidateIndexes += 1 }
+        foreach ($index in $candidateIndexes) {
+            if ($index -ge $SimpleArgs.Count) { continue }
+            $word = $SimpleArgs[$index].ToLowerInvariant()
+            if ($fixes.ContainsKey($word)) {
+                $suggestion = $fixes[$word]
+                $answer = Read-Host ("Did you mean '" + $suggestion + "' instead of '" + $word + "'? (Y/N)")
+                if ($answer -match '^(?i)y(es)?$') {
+                    $SimpleArgs[$index] = $suggestion
+                    Write-Host ("SIMPLE corrected: " + $word + " -> " + $suggestion) -ForegroundColor Yellow
+                } else {
+                    $global:SimpleCorrectionDeclined = $true
                 }
             }
         }
@@ -839,6 +839,37 @@ p{margin:7px 0;color:#d5eadd}
         }
 
         default {
+            if (!$global:SimpleCorrectionDeclined) {
+                $validCommands = @("print","vector","open","show","go","create","find","say","clear","update","localhost","offline","online","run","help")
+                $typed = $SimpleArgs[0].ToLowerInvariant()
+                $best = $null
+                $bestDistance = 99
+                foreach ($candidate in $validCommands) {
+                    $previous = 0..$candidate.Length | ForEach-Object { $_ }
+                    for ($i = 1; $i -le $typed.Length; $i++) {
+                        $current = New-Object int[] ($candidate.Length + 1)
+                        $current[0] = $i
+                        for ($j = 1; $j -le $candidate.Length; $j++) {
+                            $cost = if ($typed[$i - 1] -eq $candidate[$j - 1]) { 0 } else { 1 }
+                            $current[$j] = [Math]::Min([Math]::Min($current[$j - 1] + 1, $previous[$j] + 1), $previous[$j - 1] + $cost)
+                        }
+                        $previous = $current
+                    }
+                    $distance = $previous[$candidate.Length]
+                    if ($distance -lt $bestDistance) { $bestDistance = $distance; $best = $candidate }
+                }
+                if ($best -and $bestDistance -le 2) {
+                    $answer = Read-Host ("Unknown command '" + $typed + "'. Did you mean '" + $best + "'? (Y/N)")
+                    if ($answer -match '^(?i)y(es)?
+    }
+}
+) {
+                        if ($SimpleArgs.Count -gt 1) { simple (@($best) + @($SimpleArgs[1..($SimpleArgs.Count - 1)])) }
+                        else { simple $best }
+                        return
+                    }
+                }
+            }
             Write-Host "Unknown command: $($SimpleArgs[0])"
         }
     }
