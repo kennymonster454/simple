@@ -2,7 +2,10 @@ package com.kenny.simple;
 
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.app.PendingIntent;
 import android.content.Intent;
+import android.content.pm.PackageInstaller;
+import android.provider.Settings;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.net.Uri;
@@ -29,6 +32,9 @@ import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.InputStream;
 import java.io.InputStreamReader;
+import java.io.OutputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.text.DateFormat;
 import java.util.ArrayList;
@@ -419,7 +425,83 @@ public class SimpleOSActivity extends Activity {
         Button open = button("Import a .simple app");
         box.addView(open);
         open.setOnClickListener(v -> pickSimpleApp());
-        addWindow("Settings", box, 440, 390);
+        Button update = button("Check for Simple APK updates");
+        box.addView(update);
+        update.setOnClickListener(v -> checkForUpdates());
+        addWindow("Settings", box, 440, 430);
+    }
+
+    private void checkForUpdates() {
+        if (android.os.Build.VERSION.SDK_INT >= 26 && !getPackageManager().canRequestPackageInstalls()) {
+            new AlertDialog.Builder(this).setTitle("Allow Simple updates")
+                .setMessage("Android requires permission before Simple can request an APK update. You can enable Allow from this source, then return and check again.")
+                .setPositiveButton("Open Android setting", (d,w) -> {
+                    Intent settings = new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                        Uri.parse("package:" + getPackageName()));
+                    startActivity(settings);
+                }).setNegativeButton("Cancel", null).show();
+            return;
+        }
+        Toast.makeText(this, "Checking the latest Simple release...", Toast.LENGTH_SHORT).show();
+        new Thread(() -> {
+            HttpURLConnection connection = null;
+            try {
+                connection = (HttpURLConnection)new URL("https://api.github.com/repos/kennymonster454/simple/releases/latest").openConnection();
+                connection.setConnectTimeout(15000); connection.setReadTimeout(20000);
+                connection.setRequestProperty("User-Agent", "Simple-Android");
+                connection.setRequestProperty("Accept", "application/vnd.github+json");
+                if (connection.getResponseCode() != 200) throw new Exception("GitHub release check returned HTTP " + connection.getResponseCode());
+                StringBuilder json = new StringBuilder();
+                try (BufferedReader reader = new BufferedReader(new InputStreamReader(connection.getInputStream(), StandardCharsets.UTF_8))) {
+                    String line; while ((line = reader.readLine()) != null) json.append(line);
+                }
+                JSONObject release = new JSONObject(json.toString());
+                org.json.JSONArray assets = release.optJSONArray("assets");
+                String download = null, assetName = null;
+                if (assets != null) for (int i=0; i<assets.length(); i++) {
+                    JSONObject asset = assets.getJSONObject(i);
+                    String name = asset.optString("name", "");
+                    if (name.toLowerCase(Locale.ROOT).endsWith(".apk") && name.startsWith("Simple-Android-")) {
+                        download = asset.optString("browser_download_url", null);
+                        assetName = name;
+                        break;
+                    }
+                }
+                if (download == null) throw new Exception("The latest GitHub release does not contain a Simple Android APK yet.");
+                final String apkUrl = download, apkName = assetName;
+                runOnUiThread(() -> Toast.makeText(this, "Downloading " + apkName + "...", Toast.LENGTH_LONG).show());
+                URL apk = new URL(apkUrl);
+                HttpURLConnection apkConnection = (HttpURLConnection)apk.openConnection();
+                apkConnection.setConnectTimeout(20000); apkConnection.setReadTimeout(60000);
+                apkConnection.setRequestProperty("User-Agent", "Simple-Android");
+                if (apkConnection.getResponseCode() != 200) throw new Exception("APK download failed with HTTP " + apkConnection.getResponseCode());
+                PackageInstaller installer = getPackageManager().getPackageInstaller();
+                PackageInstaller.SessionParams params = new PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL);
+                params.setAppPackageName("com.kenny.simple");
+                int sessionId = installer.createSession(params);
+                try (PackageInstaller.Session session = installer.openSession(sessionId);
+                     InputStream in = apkConnection.getInputStream();
+                     OutputStream out = session.openWrite("simple-update.apk", 0, apkConnection.getContentLengthLong())) {
+                    byte[] buffer = new byte[16384]; int count;
+                    while ((count = in.read(buffer)) > 0) out.write(buffer, 0, count);
+                    session.fsync(out);
+                    Intent callback = new Intent(this, InstallStatusReceiver.class);
+                    callback.setAction(InstallStatusReceiver.ACTION_INSTALL_STATUS);
+                    PendingIntent pending = PendingIntent.getBroadcast(this, sessionId, callback,
+                        PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_MUTABLE);
+                    session.commit(pending.getIntentSender());
+                } finally {
+                    apkConnection.disconnect();
+                }
+                runOnUiThread(() -> Toast.makeText(this, "APK downloaded. Android will show its install confirmation.", Toast.LENGTH_LONG).show());
+            } catch (Exception e) {
+                String message = e.getMessage() == null ? "Update check failed." : e.getMessage();
+                runOnUiThread(() -> new AlertDialog.Builder(this).setTitle("Simple update")
+                    .setMessage(message).setPositiveButton("OK", null).show());
+            } finally {
+                if (connection != null) connection.disconnect();
+            }
+        }, "SimpleOS-APK-Updater").start();
     }
 
     private void pickSimpleApp() {
