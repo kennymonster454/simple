@@ -17,7 +17,7 @@ function tick(){const t=new Date().toLocaleTimeString([],{hour:"numeric",minute:
 tick();setInterval(tick,15000);
 function loadSettings(){
  const raw=call("getDesktopConfig");try{const c=JSON.parse(raw||"{}");$("#welcome-title").textContent=c.welcome_text||"Your space. Your apps." ;$("#welcome-subtitle").textContent=c.subtitle||"A desktop that belongs to you."}catch{}
- const theme=call("getThemeConfig");try{const t=JSON.parse(theme||"{}");for(const [k,v] of Object.entries(t))if(typeof v==="string"&&/^#[0-9a-f]{3,8}$/i.test(v))document.documentElement.style.setProperty("--"+k.replaceAll("_","-"),v)}catch{}
+ const theme=call("getThemeConfig");try{const t=JSON.parse(theme||"{}"),map={wallpaper_color:"--wallpaper",panel_color:"--panel",accent_color:"--accent",window_surface_color:"--surface",window_titlebar_color:"--window-titlebar",text_color:"--text"};for(const [k,v] of Object.entries(t))if(map[k]&&typeof v==="string"&&/^#[0-9a-f]{3,8}$/i.test(v))document.documentElement.style.setProperty(map[k],v)}catch{}
 }
 function launchers(){
  for(const app of apps){
