@@ -3,7 +3,7 @@
   "formatVersion": 1,
   "name": "Simple",
   "sourceVersion": "3.7.1",
-  "profileVersion": "1.0.13",
+  "profileVersion": "1.0.14",
   "description": "Simple Android-native profile with profile-driven command aliases, spelling correction, browser shortcuts and Easter eggs, automatic profile migration, browser session restoration, HTML page creation, and on-demand MCP access.",
   "aliases": {
     "shwo": "show",
@@ -217,6 +217,12 @@
         "android",
         "windows"
       ]
+    },
+    {
+      "id": "open-browser-home",
+      "pattern": "^open browser$",
+      "action": "open-browser-home",
+      "description": "Open Simple Browser at its home page."
     },
     {
       "id": "open-browser",
