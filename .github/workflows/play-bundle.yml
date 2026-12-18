@@ -36,11 +36,11 @@ jobs:
         run: |
           test -s app/android/app/build/outputs/bundle/release/app-release.aab
           mkdir -p play-output
-          cp app/android/app/build/outputs/bundle/release/app-release.aab play-output/Simple-Play-Testing-2.2.7.aab
+          cp app/android/app/build/outputs/bundle/release/app-release.aab play-output/Simple-Play-Testing-2.2.8.aab
       - name: Upload app bundle for testing
         uses: actions/upload-artifact@v4
         with:
-          name: Simple-Play-Testing-2.2.7
-          path: play-output/Simple-Play-Testing-2.2.7.aab
+          name: Simple-Play-Testing-2.2.8
+          path: play-output/Simple-Play-Testing-2.2.8.aab
           if-no-files-found: error
           retention-days: 14
