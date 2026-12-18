@@ -68,8 +68,10 @@ function openWebView(){
  bar.append(back,forward,reload,address,go);p.append(bar,viewport);
  const win=makeWindow("WebView 2.0","◎",p,760,560);
  let lastUrl="";
+ const onWebUrl=e=>{if(typeof e.detail==="string"&&e.detail){lastUrl=e.detail;address.value=e.detail}};
+ window.addEventListener("simple-webview-url",onWebUrl);
  function sync(){
-  if(!win.isConnected){call("closeWebView");clearInterval(timer);return}
+  if(!win.isConnected){call("closeWebView");clearInterval(timer);window.removeEventListener("simple-webview-url",onWebUrl);if(observer)observer.disconnect();return}
   const active=win.style.display!=="none"&&Number(win.style.zIndex)===z;
   if(!active){call("hideWebView");return}
   const r=viewport.getBoundingClientRect();
