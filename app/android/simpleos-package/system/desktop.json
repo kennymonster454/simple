@@ -1,0 +1,16 @@
+{
+  "welcome_text": "Your space. Your apps.",
+  "subtitle": "Simple OS runs inside the Simple app.",
+  "wallpaper_color": "#123549",
+  "accent_color": "#4FBE8E",
+  "desktop_layout": "classic",
+  "taskbar": {
+    "start_label": "Simple",
+    "show_clock": true
+  },
+  "window_style": {
+    "movable": true,
+    "resizable": true,
+    "minimizable": true
+  }
+}

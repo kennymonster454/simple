@@ -1,0 +1,12 @@
+{
+  "format": "SIMPLE_OS_DEFAULT_SETTINGS",
+  "version": 1,
+  "theme": "dark-blue",
+  "language": "en-US",
+  "preserve_user_data": true,
+  "updates": {
+    "source": "supabase-storage",
+    "bucket": "simple-os-releases",
+    "metadata_table": "simple_os_releases"
+  }
+}

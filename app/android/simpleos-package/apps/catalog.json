@@ -1,0 +1,42 @@
+{
+  "format": "SIMPLE_OS_APP_CATALOG",
+  "version": 1,
+  "apps": [
+    {
+      "id": "files",
+      "name": "Files",
+      "kind": "builtin",
+      "entry": "native:files"
+    },
+    {
+      "id": "notes",
+      "name": "Notes",
+      "kind": "builtin",
+      "entry": "native:notes"
+    },
+    {
+      "id": "browser",
+      "name": "Browser",
+      "kind": "builtin",
+      "entry": "native:browser"
+    },
+    {
+      "id": "terminal",
+      "name": "Terminal",
+      "kind": "builtin",
+      "entry": "native:terminal"
+    },
+    {
+      "id": "settings",
+      "name": "Settings",
+      "kind": "builtin",
+      "entry": "native:settings"
+    },
+    {
+      "id": "simple-apps",
+      "name": "Simple Apps",
+      "kind": "builtin",
+      "entry": "native:simple-apps"
+    }
+  ]
+}

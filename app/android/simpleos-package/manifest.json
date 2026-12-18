@@ -1,0 +1,13 @@
+{
+  "format": "SIMPLE_OS_PACKAGE",
+  "name": "Simple OS",
+  "version": "1.0.0",
+  "version_code": 1,
+  "min_app_version_code": 221,
+  "description": "Initial Simple OS desktop system package. Includes desktop configuration, built-in app catalog, and default OS data.",
+  "contents": [
+    "system/desktop.json",
+    "apps/catalog.json",
+    "defaults/settings.json"
+  ]
+}
