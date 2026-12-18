@@ -22,6 +22,7 @@ import android.webkit.JavascriptInterface;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.webkit.WebResourceRequest;
+import android.webkit.WebChromeClient;
 import android.widget.Button;
 import android.widget.EditText;
 import android.widget.FrameLayout;
@@ -69,6 +70,9 @@ public class SimpleOSActivity extends Activity {
     private final HashMap<View, Button> windowButtons = new HashMap<>();
     private JSONObject activeTheme = new JSONObject();
     private WebView desktopWebView;
+    private FrameLayout embeddedWebViewLayer;
+    private WebView embeddedWebView;
+    private String embeddedWebViewUrl = "";
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
@@ -109,6 +113,8 @@ public class SimpleOSActivity extends Activity {
         FrameLayout desktopHost = new FrameLayout(this);
         desktopHost.setBackgroundColor(Color.rgb(8, 19, 33));
         desktopWebView = new WebView(this);
+        embeddedWebViewLayer = new FrameLayout(this);
+        embeddedWebViewLayer.setVisibility(View.GONE);
         WebSettings settings = desktopWebView.getSettings();
         settings.setJavaScriptEnabled(true);
         settings.setDomStorageEnabled(true);
@@ -147,7 +153,8 @@ public class SimpleOSActivity extends Activity {
         }
         FrameLayout.LayoutParams desktopParams = new FrameLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT);
-        desktopHost.addView(desktopWebView, desktopParams);
+        desktopHost.addView(desktopWebView, new FrameLayout.LayoutParams(desktopParams));
+        desktopHost.addView(embeddedWebViewLayer, new FrameLayout.LayoutParams(desktopParams));
         setContentView(desktopHost);
         if (Build.VERSION.SDK_INT >= 30) {
             desktopHost.setOnApplyWindowInsetsListener((view, insets) -> {
@@ -160,12 +167,92 @@ public class SimpleOSActivity extends Activity {
                     params.topMargin = systemBars.top;
                     params.bottomMargin = systemBars.bottom;
                     desktopWebView.setLayoutParams(params);
+                    embeddedWebViewLayer.setLayoutParams(new FrameLayout.LayoutParams(params));
                 }
                 return insets;
             });
             desktopHost.requestApplyInsets();
         }
         desktopWebView.loadUrl(Uri.fromFile(entry).toString());
+    }
+
+    private String normalizeWebUrl(String value) {
+        if (value == null) return null;
+        String target = value.trim();
+        if (target.isEmpty()) return null;
+        if (!target.matches("(?i)^https?://.*")) target = "https://" + target;
+        try {
+            Uri uri = Uri.parse(target);
+            String scheme = uri.getScheme() == null ? "" : uri.getScheme().toLowerCase(Locale.ROOT);
+            if (!("http".equals(scheme) || "https".equals(scheme)) || uri.getHost() == null) return null;
+            return uri.toString();
+        } catch (Exception ignored) { return null; }
+    }
+
+    private void showEmbeddedWebView(String value, float x, float y, float width, float height) {
+        String target = normalizeWebUrl(value);
+        if (target == null || embeddedWebViewLayer == null) return;
+        if (embeddedWebView == null) {
+            embeddedWebView = new WebView(this);
+            WebSettings settings = embeddedWebView.getSettings();
+            settings.setJavaScriptEnabled(true);
+            settings.setDomStorageEnabled(true);
+            settings.setSupportMultipleWindows(false);
+            settings.setJavaScriptCanOpenWindowsAutomatically(false);
+            embeddedWebView.setWebChromeClient(new WebChromeClient());
+            embeddedWebView.setWebViewClient(new WebViewClient() {
+                @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
+                    Uri uri = request.getUrl();
+                    String scheme = uri.getScheme() == null ? "" : uri.getScheme().toLowerCase(Locale.ROOT);
+                    return !("http".equals(scheme) || "https".equals(scheme));
+                }
+                @Override public boolean shouldOverrideUrlLoading(WebView view, String url) {
+                    String scheme = Uri.parse(url).getScheme();
+                    return scheme == null || !(scheme.equalsIgnoreCase("http") || scheme.equalsIgnoreCase("https"));
+                }
+            });
+            embeddedWebViewLayer.addView(embeddedWebView);
+        }
+        updateEmbeddedWebViewBounds(x, y, width, height);
+        embeddedWebViewLayer.setVisibility(View.VISIBLE);
+        if (!target.equals(embeddedWebViewUrl)) {
+            embeddedWebViewUrl = target;
+            embeddedWebView.loadUrl(target);
+        }
+    }
+
+    private void updateEmbeddedWebViewBounds(float x, float y, float width, float height) {
+        if (embeddedWebView == null) return;
+        int left = dp(Math.max(0, x));
+        int top = dp(Math.max(0, y));
+        int w = dp(Math.max(80, width));
+        int h = dp(Math.max(80, height));
+        FrameLayout.LayoutParams params = new FrameLayout.LayoutParams(w, h);
+        params.leftMargin = left;
+        params.topMargin = top;
+        embeddedWebView.setLayoutParams(params);
+    }
+
+    private void navigateEmbeddedWebView(String value) {
+        String target = normalizeWebUrl(value);
+        if (target == null || embeddedWebView == null) return;
+        embeddedWebViewUrl = target;
+        embeddedWebView.loadUrl(target);
+    }
+
+    private void hideEmbeddedWebView() {
+        if (embeddedWebViewLayer != null) embeddedWebViewLayer.setVisibility(View.GONE);
+    }
+
+    private void closeEmbeddedWebView() {
+        if (embeddedWebView != null) {
+            embeddedWebView.stopLoading();
+            embeddedWebViewLayer.removeView(embeddedWebView);
+            embeddedWebView.destroy();
+            embeddedWebView = null;
+            embeddedWebViewUrl = "";
+        }
+        hideEmbeddedWebView();
     }
 
     private void ensureDefaultPackage() throws Exception {
@@ -239,6 +326,20 @@ public class SimpleOSActivity extends Activity {
             try { return userFile(relative).mkdirs(); } catch (Exception e) { return false; }
         }
         @JavascriptInterface public void pickFile() { runOnUiThread(() -> pickAnyFile()); }
+        @JavascriptInterface public void showWebView(String value, float x, float y, float width, float height) {
+            runOnUiThread(() -> showEmbeddedWebView(value, x, y, width, height));
+        }
+        @JavascriptInterface public void setWebViewBounds(float x, float y, float width, float height) {
+            runOnUiThread(() -> updateEmbeddedWebViewBounds(x, y, width, height));
+        }
+        @JavascriptInterface public void navigateWebView(String value) {
+            runOnUiThread(() -> navigateEmbeddedWebView(value));
+        }
+        @JavascriptInterface public void webViewBack() { runOnUiThread(() -> { if (embeddedWebView != null && embeddedWebView.canGoBack()) embeddedWebView.goBack(); }); }
+        @JavascriptInterface public void webViewForward() { runOnUiThread(() -> { if (embeddedWebView != null && embeddedWebView.canGoForward()) embeddedWebView.goForward(); }); }
+        @JavascriptInterface public void webViewReload() { runOnUiThread(() -> { if (embeddedWebView != null) embeddedWebView.reload(); }); }
+        @JavascriptInterface public void hideWebView() { runOnUiThread(() -> hideEmbeddedWebView()); }
+        @JavascriptInterface public void closeWebView() { runOnUiThread(() -> closeEmbeddedWebView()); }
         @JavascriptInterface public boolean openExternalUrl(String value) {
             try {
                 Uri target = Uri.parse(value);
