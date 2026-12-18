@@ -78,7 +78,7 @@ public class AiCloudService extends Service {
                 boolean connected=false;
                 try{
                     if("Roblox Open Cloud".equals(mode)) connected=configured;
-                    else if("Groq.cpl".equals(mode)) connected=probeGroqCpl();
+                    else if("Groq.cpl".equals(mode)) connected=discoverGroqCplTools().length()>0;
                     else connected=discoverMcpTools().length()>0;
                 }catch(Exception ignored){}
                 s.put("mcpConnected",connected);
@@ -99,14 +99,15 @@ public class AiCloudService extends Service {
             JSONArray tools=new JSONArray();String mcpError="";
             try{
                 if(robloxMode) tools=RobloxOpenCloud.tools();
-                else if(!groqCplMode) tools=discoverMcpTools();
+                else if(groqCplMode) tools=discoverGroqCplTools();
+                else tools=discoverMcpTools();
             }catch(Exception e){mcpError=e.getMessage()==null?mode+" unavailable":e.getMessage();}
             if(robloxMode) {
                 messages.put(0,new JSONObject().put("role","system").put("content",
                     "You are AI Cloud in Roblox Open Cloud mode. Use only the supplied read-only Roblox Open Cloud tools to inspect the configured Roblox experience. When asked to build game content, write complete Luau scripts and explain where they belong in Roblox Studio. This Android Open Cloud connection cannot edit Studio's 3D Workspace, insert parts, or run Studio plugins. Never claim you changed the live game or created objects. Do not ask the user to share API keys in chat."));
             } else if(groqCplMode) {
                 messages.put(0,new JSONObject().put("role","system").put("content",
-                    "Groq.cpl shell connection mode is active. Confirm clearly that Groq.cpl is hooked up to AI Cloud when asked about the connection. Do not claim the connection is active unless the Groq.cpl localhost health check succeeded."));
+                    "You are AI Cloud connected to the Groq.cpl shell. Groq.cpl provides the groqcpl_browse tool, which uses its private in-app WebView to search the public web and read pages. Use that tool when current web information or a webpage is needed. Summarize useful findings and include page titles and URLs. Never claim a page was opened unless the tool returned its contents."));
             }
             body.put("messages",messages);
             JSONArray openAiTools=toOpenAiTools(tools);
@@ -130,7 +131,7 @@ public class AiCloudService extends Service {
                     try{
                         result=robloxMode
                             ? callRobloxTool(toolName,args,prefs)
-                            : callMcpTool(toolName,args);
+                            : (groqCplMode ? callGroqCplTool(toolName,args) : callMcpTool(toolName,args));
                     }catch(Exception e){result="Tool error: "+(e.getMessage()==null?"MCP call failed":e.getMessage());}
                     messages.put(new JSONObject().put("role","tool").put("tool_call_id",callId).put("content",result));
                 }
@@ -151,6 +152,35 @@ public class AiCloudService extends Service {
             return c.getResponseCode()==200;
         }catch(Exception ignored){return false;}
         finally{if(c!=null)c.disconnect();}
+    }
+    private JSONArray discoverGroqCplTools()throws Exception{
+        HttpURLConnection c=(HttpURLConnection)new URL("http://127.0.0.1:10000/tools/list").openConnection();
+        c.setConnectTimeout(2500);c.setReadTimeout(4000);c.setRequestMethod("GET");
+        try{
+            int code=c.getResponseCode();
+            if(code<200||code>=300)throw new IOException("Groq.cpl tool list HTTP "+code);
+            ByteArrayOutputStream bytes=new ByteArrayOutputStream();
+            try(InputStream in=c.getInputStream()){byte[] buf=new byte[2048];int n;while((n=in.read(buf))>0)bytes.write(buf,0,n);}
+            JSONArray tools=new JSONObject(bytes.toString("UTF-8")).optJSONArray("tools");
+            return tools==null?new JSONArray():tools;
+        }finally{c.disconnect();}
+    }
+    private String callGroqCplTool(String name,JSONObject args)throws Exception{
+        JSONObject request=new JSONObject().put("name",name).put("arguments",args);
+        byte[] data=request.toString().getBytes(StandardCharsets.UTF_8);
+        HttpURLConnection c=(HttpURLConnection)new URL("http://127.0.0.1:10000/tools/call").openConnection();
+        c.setRequestMethod("POST");c.setConnectTimeout(4000);c.setReadTimeout(45000);c.setDoOutput(true);
+        c.setRequestProperty("Content-Type","application/json");c.setFixedLengthStreamingMode(data.length);
+        try(OutputStream out=c.getOutputStream()){out.write(data);}
+        int code=c.getResponseCode();InputStream stream=code>=200&&code<300?c.getInputStream():c.getErrorStream();
+        ByteArrayOutputStream bytes=new ByteArrayOutputStream();
+        if(stream!=null){try(InputStream in=stream){byte[] buf=new byte[2048];int n;while((n=in.read(buf))>0)bytes.write(buf,0,n);}}
+        c.disconnect();String raw=bytes.toString("UTF-8");
+        if(code<200||code>=300)throw new IOException("Groq.cpl tool HTTP "+code+": "+raw);
+        JSONObject response=new JSONObject(raw);if(response.has("error"))throw new IOException(response.optString("error"));
+        JSONArray content=response.optJSONArray("content");StringBuilder result=new StringBuilder();
+        if(content!=null)for(int i=0;i<content.length();i++){JSONObject item=content.optJSONObject(i);if(item!=null&&"text".equals(item.optString("type")))result.append(item.optString("text")).append("\n");}
+        return result.length()==0?response.toString():result.toString().trim();
     }
     private JSONObject providerRequest(String base,String key,JSONObject body)throws Exception{
         String target=base.endsWith("/chat/completions")?base:(base.endsWith("/v1")?base+"/chat/completions":base+"/v1/chat/completions");
