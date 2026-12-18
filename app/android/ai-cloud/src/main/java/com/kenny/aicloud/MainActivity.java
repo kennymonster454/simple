@@ -244,12 +244,6 @@ public class MainActivity extends Activity {
                 return;
             }
         }
-        if ("Groq.cpl".equals(selectedMode)) {
-            if (!probeGroqCpl()) {
-                status("Groq.cpl is not running. Open Groq.cpl first, then activate this mode.");
-                return;
-            }
-        }
         if (selected.equals("Groq") && url.isEmpty()) url = "https://api.groq.com/openai/v1";
         if (selected.equals("Localhost") && url.isEmpty()) url = "http://127.0.0.1:1234/v1";
         if (selected.equals("Groq") && !url.startsWith("https://")) {
@@ -260,6 +254,28 @@ public class MainActivity extends Activity {
             status("Enter an endpoint and model name first.");
             return;
         }
+        final String finalUrl = url;
+        if ("Groq.cpl".equals(selectedMode)) {
+            activateButton.setEnabled(false);
+            status("Checking Groq.cpl private browser…");
+            worker.execute(() -> {
+                boolean connected = probeGroqCpl();
+                runOnUiThread(() -> {
+                    activateButton.setEnabled(true);
+                    if (!connected) {
+                        status("Groq.cpl private browser tool is unavailable. Open the updated Groq.cpl app first.");
+                    } else {
+                        saveActivation(selected, finalUrl, chosenModel, key, selectedMode, robloxUniverse, robloxKey);
+                    }
+                });
+            });
+            return;
+        }
+        saveActivation(selected, finalUrl, chosenModel, key, selectedMode, robloxUniverse, robloxKey);
+    }
+
+    private void saveActivation(String selected, String url, String chosenModel, String key,
+                                String selectedMode, String robloxUniverse, String robloxKey) {
         try {
             String encrypted = key.isEmpty() ? prefs.getString("encrypted_key", "") : encryptKey(key);
             String encryptedRoblox = robloxKey.isEmpty()
