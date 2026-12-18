@@ -1,11 +1,6 @@
-name: Simple Android 2.2.4 Signed Release
+name: Simple Android 2.2.5 Signed Release
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - "app/android/**"
-      - ".github/workflows/simple-android-2-1-9.yml"
   workflow_dispatch:
 
 permissions:
@@ -73,17 +68,17 @@ jobs:
           APK="app/android/app/build/outputs/apk/release/app-release.apk"
           test -s "$APK"
           "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose "$APK"
-          "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging "$APK" | grep -E "package: name='com.kenny.simple' versionCode='224' versionName='2.2.4'"
+          "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging "$APK" | grep -E "package: name='com.kenny.simple' versionCode='224' versionName='2.2.5'"
 
       - name: Prepare artifact
         run: |
           mkdir -p release-output
-          cp app/android/app/build/outputs/apk/release/app-release.apk release-output/Simple-Android-2.2.4.apk
+          cp app/android/app/build/outputs/apk/release/app-release.apk release-output/Simple-Android-2.2.5.apk
 
       - name: Upload signed APK
         uses: actions/upload-artifact@v4
         with:
-          name: Simple-Android-2.2.4-SIGNED-APK
-          path: release-output/Simple-Android-2.2.4.apk
+          name: Simple-Android-2.2.5-SIGNED-APK
+          path: release-output/Simple-Android-2.2.5.apk
           if-no-files-found: error
           retention-days: 14
