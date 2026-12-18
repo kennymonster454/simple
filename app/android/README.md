@@ -24,7 +24,7 @@ Install AI Cloud Android 1.0.2 alongside Simple. In AI Cloud, select Localhost, 
 
 ## Simple OS desktop
 
-Launch the in-app desktop from the Simple command screen with `simple os` or `simpleoOS`. It is an Android Activity inside the existing Simple APK, not a separate operating-system installation. The desktop includes movable/resizable app windows, Files, Notes, Browser, Terminal, Settings, and a `.simple` app opener. Files created by the desktop are stored in the app-scoped `SimpleOS` folder. Android's document picker can import app packages and files.
+Launch the in-app desktop from the Simple command screen with `simple os` or `simpleoOS`. It is an Android Activity inside the existing Simple APK, not a separate operating-system installation. The desktop includes movable/resizable app windows, Files, Notes, Browser, Terminal, Settings, a GitHub-release APK updater, and a `.simple` app opener. Files created by the desktop are stored in the app-scoped `SimpleOS` folder. Android's document picker can import app packages and files.
 
 ### `.simple` app package format
 
@@ -41,4 +41,4 @@ A `.simple` app is a UTF-8 JSON file. Use `format: "SIMPLE_APP"`, a `name`, `typ
 }
 ```
 
-The package runs inside a sandboxed WebView window. It does not execute native Android code. Android still controls permissions and any APK installation prompts.
+The package runs inside a sandboxed WebView window. It does not execute native Android code. The Settings app can check the latest GitHub release and hand a downloaded APK to Android's Package Installer. Android still requires the user to allow installs from Simple and confirm the update.
