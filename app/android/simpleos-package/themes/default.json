@@ -1,0 +1,16 @@
+{
+  "id": "classic",
+  "name": "Simple Classic",
+  "wallpaper_color": "#123549",
+  "panel_color": "#081321",
+  "window_titlebar_color": "#102337",
+  "window_surface_color": "#EFF4F8",
+  "accent_color": "#4FBE8E",
+  "text_color": "#FFFFFF",
+  "desktop_icon_style": "classic",
+  "window_controls": [
+    "minimize",
+    "maximize",
+    "close"
+  ]
+}
