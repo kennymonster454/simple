@@ -103,18 +103,21 @@ public class SimpleOSActivity extends Activity {
         top.addView(clock);
         root.addView(top, new LinearLayout.LayoutParams(-1, dp(48)));
 
+        JSONObject desktopConfig = readDesktopConfig();
         desktop = new FrameLayout(this);
-        desktop.setBackgroundColor(Color.rgb(18, 53, 73));
+        try { desktop.setBackgroundColor(Color.parseColor(desktopConfig.optString("wallpaper_color", "#123549"))); }
+        catch (Exception ignored) { desktop.setBackgroundColor(Color.rgb(18, 53, 73)); }
         root.addView(desktop, new LinearLayout.LayoutParams(-1, 0, 1));
 
         LinearLayout wallpaperLabel = new LinearLayout(this);
         wallpaperLabel.setOrientation(LinearLayout.VERTICAL);
         wallpaperLabel.setPadding(dp(18), dp(18), dp(18), dp(18));
         String displayName = getSharedPreferences("simpleos_setup", MODE_PRIVATE).getString("display_name", "");
-        TextView welcome = text(displayName.isEmpty() ? "Your space. Your apps." : "Welcome, " + displayName, 23, Color.WHITE);
+        String welcomeText = desktopConfig.optString("welcome_text", displayName.isEmpty() ? "Your space. Your apps." : "Welcome, " + displayName);
+        TextView welcome = text(welcomeText, 23, Color.WHITE);
         welcome.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
         wallpaperLabel.addView(welcome);
-        TextView sub = text("Simple OS runs inside the Simple app.", 13, Color.rgb(210, 229, 238));
+        TextView sub = text(desktopConfig.optString("subtitle", "Simple OS runs inside the Simple app."), 13, Color.rgb(210, 229, 238));
         wallpaperLabel.addView(sub);
         FrameLayout.LayoutParams labelParams = new FrameLayout.LayoutParams(-2, -2, Gravity.TOP | Gravity.LEFT);
         desktop.addView(wallpaperLabel, labelParams);
@@ -149,6 +152,14 @@ public class SimpleOSActivity extends Activity {
         root.addView(taskbar, new LinearLayout.LayoutParams(-1, dp(54)));
 
         setContentView(root);
+    }
+
+    private JSONObject readDesktopConfig() {
+        try {
+            File config = new File(osHome, "system/desktop.json");
+            if (config.isFile()) return new JSONObject(readFile(config));
+        } catch (Exception ignored) { }
+        return new JSONObject();
     }
 
     private void addDesktopIcon(LinearLayout parent, String name, String detail, Runnable action) {
@@ -437,6 +448,18 @@ public class SimpleOSActivity extends Activity {
         Button account = button(username.isEmpty() ? "Sign in / Create Simple Account" : "Manage Simple Account");
         box.addView(account);
         account.setOnClickListener(v -> showAccountDialog());
+        if (!username.isEmpty()) {
+            Button signOut = button("Sign out of Simple Accounts");
+            box.addView(signOut);
+            signOut.setOnClickListener(v -> new AlertDialog.Builder(this).setTitle("Sign out")
+                .setMessage("Sign out of Simple Accounts on this device?")
+                .setPositiveButton("Sign out", (d,w) -> {
+                    SimpleOSSession.clear(this);
+                    getSharedPreferences("simpleos_setup", MODE_PRIVATE).edit().remove("username").apply();
+                    Toast.makeText(this, "Signed out.", Toast.LENGTH_SHORT).show();
+                    openSettings();
+                }).setNegativeButton("Cancel", null).show());
+        }
         Button sync = button("Sync Simple OS settings");
         box.addView(sync);
         sync.setOnClickListener(v -> syncPreferences());
@@ -561,7 +584,7 @@ public class SimpleOSActivity extends Activity {
                 JSONObject settings = new JSONObject();
                 settings.put("display_name", display);
                 settings.put("os_version", getInstalledOsVersion());
-                SimpleOSBackend.savePreferences(token, settings);
+                SimpleOSBackend.savePreferences(token, SimpleOSSession.getUserId(this), settings);
                 runOnUiThread(() -> Toast.makeText(this, "Simple OS settings synced.", Toast.LENGTH_SHORT).show());
             } catch (Exception e) {
                 String message = e.getMessage() == null ? "Settings sync failed." : e.getMessage();
@@ -592,6 +615,9 @@ public class SimpleOSActivity extends Activity {
                 JSONObject release = SimpleOSBackend.latestOsRelease(token);
                 if (release == null) throw new Exception("No published Simple OS ZIP update is available yet.");
                 int latestCode = release.optInt("version_code", 0);
+                int minAppCode = release.optInt("min_app_version_code", 0);
+                int currentAppCode = getPackageManager().getPackageInfo(getPackageName(), 0).versionCode;
+                if (currentAppCode < minAppCode) throw new Exception("This Simple OS package needs a newer Simple Android app. Update the APK first.");
                 int installedCode = 0;
                 try { installedCode = new JSONObject(readFile(new File(osHome, "installed-os.json"))).optInt("version_code", 0); } catch (Exception ignored) { }
                 if (latestCode <= installedCode) {
