@@ -1,8 +1,8 @@
 {
   "format": "SIMPLE_OS_PACKAGE",
   "name": "Simple OS",
-  "version": "1.2.3",
-  "version_code": 15,
+  "version": "1.2.4",
+  "version_code": 16,
   "min_app_version_code": 230,
   "description": "ZIP-owned SimpleOS desktop, taskbar, window manager, and app interfaces including WebView 2.0. Android supplies only the host and native system capabilities.",
   "contents": [
