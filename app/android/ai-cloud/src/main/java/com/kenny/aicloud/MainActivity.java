@@ -203,10 +203,22 @@ public class MainActivity extends Activity {
         HttpURLConnection connection = null;
         try {
             connection = (HttpURLConnection) new URL("http://127.0.0.1:10000/health").openConnection();
-            connection.setConnectTimeout(1200);
-            connection.setReadTimeout(1200);
+            connection.setConnectTimeout(1800);
+            connection.setReadTimeout(2500);
             connection.setRequestMethod("GET");
-            return connection.getResponseCode() == 200;
+            if (connection.getResponseCode() != 200) return false;
+            HttpURLConnection tools = (HttpURLConnection) new URL("http://127.0.0.1:10000/tools/list").openConnection();
+            try {
+                tools.setConnectTimeout(1800);
+                tools.setReadTimeout(2500);
+                tools.setRequestMethod("GET");
+                if (tools.getResponseCode() != 200) return false;
+                String raw = new String(tools.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
+                return new JSONObject(raw).optJSONArray("tools") != null
+                    && new JSONObject(raw).getJSONArray("tools").length() > 0;
+            } finally {
+                tools.disconnect();
+            }
         } catch (Exception ignored) {
             return false;
         } finally {
