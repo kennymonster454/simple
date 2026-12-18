@@ -519,6 +519,11 @@ public class MainActivity extends Activity {
         command.setText(""); line("> "+raw); executeLine(raw);
     }
     private void executeLine(String raw) {
+        String direct = raw == null ? "" : raw.trim();
+        if (direct.equalsIgnoreCase("simpleoOS") || direct.equalsIgnoreCase("simple os") || direct.equalsIgnoreCase("simple os start") || direct.equalsIgnoreCase("simple app command run simpleoOS")) {
+            startActivity(new Intent(this, SimpleOSActivity.class));
+            return;
+        }
         String s=correctSpelling(clean(raw));
         if(s.isEmpty()) { showHelp(); return; }
         try {
@@ -1041,6 +1046,7 @@ public class MainActivity extends Activity {
         line("simple update  |  simple update localhost <port>  |  simple update timeline");
         line("simple mcp start  |  simple mcp stop  |  simple mcp status  |  simple mcp tools");
         line("simple show simple version");
+        line("simple os (also: simpleoOS) · open the Simple OS desktop");
         line("Files are stored in: "+home.getAbsolutePath());
         line("Android limitations: no Windows drive letters, PowerShell, Notepad, CIM, or full process list.");
     }
