@@ -913,7 +913,7 @@ public class SimpleOSActivity extends Activity {
                 if (++entries > 2000) throw new Exception("OS package contains too many files.");
                 String name = entry.getName().replace("\\\\", "/");
                 if (name.startsWith("/") || name.matches("(?i)^[a-z]:.*") || name.contains("../") || name.equals("..")) throw new Exception("Unsafe path in OS ZIP.");
-                if (!(name.equals("manifest.json") || name.startsWith("system/") || name.startsWith("apps/") || name.startsWith("defaults/"))) {
+                if (!(name.equals("manifest.json") || name.startsWith("system/") || name.startsWith("apps/") || name.startsWith("defaults/") || name.startsWith("resources/") || name.startsWith("themes/"))) {
                     throw new Exception("Unexpected OS package path: " + name);
                 }
                 File target = new File(staging, name).getCanonicalFile();
@@ -938,7 +938,7 @@ public class SimpleOSActivity extends Activity {
             if (!"SIMPLE_OS_PACKAGE".equals(manifest.optString("format"))) throw new Exception("Unsupported Simple OS ZIP format.");
             if (manifest.optInt("version_code", -1) != release.optInt("version_code", -2)) throw new Exception("ZIP version does not match the published release record.");
             if (!manifest.optString("version").equals(release.optString("version"))) throw new Exception("ZIP version name does not match the published release record.");
-            String[] managed = {"system", "apps", "defaults"};
+            String[] managed = {"system", "apps", "defaults", "resources", "themes"};
             for (String dir : managed) if (!new File(staging, dir).isDirectory()) throw new Exception("OS ZIP is missing " + dir + "/.");
             File backup = new File(osHome, "backups/" + System.currentTimeMillis());
             for (String dir : managed) {
