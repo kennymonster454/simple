@@ -728,6 +728,7 @@ public class SimpleOSActivity extends Activity {
         Toast.makeText(this, "Checking Simple Accounts for OS updates...", Toast.LENGTH_SHORT).show();
         new Thread(() -> {
             try {
+                SimpleOSBackend.syncLatestOsRelease(token);
                 JSONObject release = SimpleOSBackend.latestOsRelease(token);
                 if (release == null) throw new Exception("No published Simple OS ZIP update is available yet.");
                 int latestCode = release.optInt("version_code", 0);

@@ -128,6 +128,15 @@ public final class SimpleOSBackend {
             "PATCH", token, body, "return=minimal");
     }
 
+
+    public static void syncLatestOsRelease(String token) throws Exception {
+        String result = request("/functions/v1/sync-simpleos-release", "POST", token, new JSONObject(), null);
+        JSONObject response = new JSONObject(result);
+        if (!response.optBoolean("published", false)) {
+            throw new Exception(response.optString("message", response.optString("error", "No published Simple OS ZIP is available.")));
+        }
+    }
+
     public static JSONObject latestOsRelease(String token) throws Exception {
         String path = "/rest/v1/simple_os_releases?select=version,version_code,package_path,sha256,package_size,min_app_version_code,release_notes&published=eq.true&order=version_code.desc&limit=1";
         JSONArray rows = new JSONArray(request(path, "GET", token, null, null));

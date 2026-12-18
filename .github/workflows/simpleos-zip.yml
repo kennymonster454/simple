@@ -13,7 +13,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   package:
@@ -43,15 +43,18 @@ jobs:
           PY
 
       - name: Build ZIP and checksum
+        id: package
         shell: bash
         run: |
           set -euo pipefail
           VERSION="$(python3 -c 'import json; print(json.load(open("app/android/simpleos-package/manifest.json"))["version"])')"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
           mkdir -p release-output
           cd app/android/simpleos-package
           zip -qr "../../../release-output/SimpleOS-$VERSION.zip" manifest.json system apps defaults
           cd ../../../
           sha256sum "release-output/SimpleOS-$VERSION.zip" > "release-output/SimpleOS-$VERSION.sha256"
+          cp app/android/simpleos-package/manifest.json release-output/manifest.json
           unzip -l "release-output/SimpleOS-$VERSION.zip"
           cat "release-output/SimpleOS-$VERSION.sha256"
 
@@ -62,3 +65,18 @@ jobs:
           path: release-output/*
           if-no-files-found: error
           retention-days: 30
+
+      - name: Publish Simple OS ZIP release
+        if: github.event_name != 'pull_request'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: simple-os-v${{ steps.package.outputs.version }}
+          name: Simple OS v${{ steps.package.outputs.version }}
+          body: |
+            Official Simple OS package. This ZIP contains OS-managed system,
+            app catalog, and default data folders. User files are preserved.
+          files: |
+            release-output/SimpleOS-${{ steps.package.outputs.version }}.zip
+            release-output/SimpleOS-${{ steps.package.outputs.version }}.sha256
+            release-output/manifest.json
+          make_latest: false

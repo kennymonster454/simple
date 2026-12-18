@@ -1,24 +1,24 @@
-# Publishing a Simple OS ZIP update
+# Simple OS ZIP publishing
 
-The Android app reads published releases from the Supabase project **Simple Accounts**.
+The Android app checks the **Simple Accounts** Supabase project for published Simple OS ZIP packages.
 
-## ZIP structure
+## Package structure
 
-A package must contain:
+Each release ZIP contains:
 
 - `manifest.json` with `format: SIMPLE_OS_PACKAGE`, `version`, and `version_code`
 - `system/` for desktop configuration
 - `apps/` for the built-in app catalog
 - `defaults/` for default OS data
 
-The installer replaces only those managed directories. It never extracts into or replaces `user/`.
+The installer replaces only those managed folders. It preserves `user/` and keeps a backup of the previous managed folders.
 
-## Publish
+## Automatic publishing
 
-1. Run the **Build Simple OS ZIP** GitHub Actions workflow.
-2. Download its ZIP artifact.
-3. Upload the ZIP to the private Supabase Storage bucket `simple-os-releases`.
-4. Insert a row into `public.simple_os_releases` with the exact uploaded `package_path`, SHA-256, version, version code, package size, minimum app version code, and release notes. Set `published = true` only after verifying the uploaded file.
-5. The app checks this table and downloads the package using the signed-in user's Supabase session.
+1. Update the files in `app/android/simpleos-package/` and increase the package version and version code.
+2. Merge the change to `main`.
+3. The **Build Simple OS ZIP** workflow validates the package, creates the ZIP and SHA-256 file, and publishes a tagged GitHub release.
+4. When the Android app checks for OS updates, it calls the Supabase `sync-simpleos-release` Edge Function. That function accepts only the official Simple repository release, verifies the ZIP checksum, uploads it to the private `simple-os-releases` bucket, and publishes its metadata in `public.simple_os_releases`.
+5. The app downloads the ZIP from Supabase Storage and installs it while preserving user files.
 
-The app contains only the Supabase publishable key. Never put a service-role key in the Android app or ZIP.
+The Android app contains only the Supabase publishable key. The service-role key is used only inside the Edge Function and must never be placed in the app, repository, or ZIP.
