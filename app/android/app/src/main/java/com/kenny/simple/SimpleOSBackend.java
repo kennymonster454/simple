@@ -90,6 +90,42 @@ public final class SimpleOSBackend {
             "resolution=merge-duplicates,return=minimal");
     }
 
+
+    public static JSONObject loadPreferences(String token, String userId) throws Exception {
+        String path = "/rest/v1/user_preferences?select=settings&user_id=eq." + encode(userId) + "&limit=1";
+        JSONArray rows = new JSONArray(request(path, "GET", token, null, null));
+        return rows.length() == 0 ? new JSONObject() : rows.getJSONObject(0).optJSONObject("settings");
+    }
+
+    public static JSONArray getInbox(String token, String userId) throws Exception {
+        String path = "/rest/v1/smail_messages?select=id,sender_id,subject,body,sent_at,read_at&recipient_id=eq."
+            + encode(userId) + "&recipient_deleted_at=is.null&order=sent_at.desc&limit=50";
+        return new JSONArray(request(path, "GET", token, null, null));
+    }
+
+    public static JSONObject findProfileByUsername(String token, String username) throws Exception {
+        String path = "/rest/v1/profiles?select=id,username,smail_address&username=eq." + encode(username) + "&limit=1";
+        JSONArray rows = new JSONArray(request(path, "GET", token, null, null));
+        if (rows.length() == 0) throw new Exception("No Simple Account was found for that username.");
+        return rows.getJSONObject(0);
+    }
+
+    public static void sendSmail(String token, String senderId, String recipientId, String subject, String bodyText) throws Exception {
+        JSONObject body = new JSONObject();
+        body.put("sender_id", senderId);
+        body.put("recipient_id", recipientId);
+        body.put("subject", subject);
+        body.put("body", bodyText);
+        request("/rest/v1/smail_messages", "POST", token, body, "return=minimal");
+    }
+
+    public static void markSmailRead(String token, String userId, String messageId) throws Exception {
+        JSONObject body = new JSONObject();
+        body.put("read_at", java.time.Instant.now().toString());
+        request("/rest/v1/smail_messages?id=eq." + encode(messageId) + "&recipient_id=eq." + encode(userId),
+            "PATCH", token, body, "return=minimal");
+    }
+
     public static JSONObject latestOsRelease(String token) throws Exception {
         String path = "/rest/v1/simple_os_releases?select=version,version_code,package_path,sha256,package_size,min_app_version_code,release_notes&published=eq.true&order=version_code.desc&limit=1";
         JSONArray rows = new JSONArray(request(path, "GET", token, null, null));
