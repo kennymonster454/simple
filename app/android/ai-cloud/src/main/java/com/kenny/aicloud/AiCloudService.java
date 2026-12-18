@@ -139,7 +139,7 @@ public class AiCloudService extends Service {
                 if(round==4)throw new IOException("Tool-call limit reached. Ask the AI to finish with the results it has.");
             }
             if(answer.isEmpty())answer=mcpError.isEmpty()?"(No text response)":
-                "("+(robloxMode?"Roblox Open Cloud":"Simple MCP")+" is unavailable: "+mcpError+
+                "("+(robloxMode?"Roblox Open Cloud":(groqCplMode?"Groq.cpl private browser":"Simple MCP"))+" is unavailable: "+mcpError+
                 (robloxMode?". Check the Roblox API key, Universe ID, and its read scopes.":". Start it in Simple with 'simple mcp start'.")+")";
             writeSse(out,answer);
         }catch(Exception e){try{OutputStream out=socket.getOutputStream();respond(out,502,"Bad Gateway",new JSONObject().put("error",e.getMessage()==null?"AI Cloud request failed":e.getMessage()).toString());}catch(Exception ignored){}}
