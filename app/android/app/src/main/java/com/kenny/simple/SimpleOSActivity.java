@@ -4,6 +4,7 @@ import android.app.Activity;
 import android.app.AlertDialog;
 import android.app.PendingIntent;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.content.pm.PackageInstaller;
 import android.provider.Settings;
 import android.graphics.Color;
@@ -27,6 +28,7 @@ import android.widget.Toast;
 import org.json.JSONObject;
 
 import java.io.BufferedReader;
+import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
@@ -40,6 +42,9 @@ import java.text.DateFormat;
 import java.util.ArrayList;
 import java.util.Date;
 import java.util.Locale;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipInputStream;
+import java.security.MessageDigest;
 
 /** Simple OS: a desktop environment hosted inside the Simple Android application. */
 public class SimpleOSActivity extends Activity {
@@ -61,7 +66,10 @@ public class SimpleOSActivity extends Activity {
         File ext = getExternalFilesDir(null);
         osHome = new File(ext == null ? getFilesDir() : ext, "SimpleOS");
         if (!osHome.exists()) osHome.mkdirs();
-        buildDesktop();
+        new File(osHome, "user").mkdirs();
+        SharedPreferences setup = getSharedPreferences("simpleos_setup", MODE_PRIVATE);
+        if (setup.getBoolean("setup_complete", false)) buildDesktop();
+        else showSetupWizard();
     }
 
     private int dp(float value) { return (int)(value * getResources().getDisplayMetrics().density + 0.5f); }
@@ -102,7 +110,8 @@ public class SimpleOSActivity extends Activity {
         LinearLayout wallpaperLabel = new LinearLayout(this);
         wallpaperLabel.setOrientation(LinearLayout.VERTICAL);
         wallpaperLabel.setPadding(dp(18), dp(18), dp(18), dp(18));
-        TextView welcome = text("Your space. Your apps.", 23, Color.WHITE);
+        String displayName = getSharedPreferences("simpleos_setup", MODE_PRIVATE).getString("display_name", "");
+        TextView welcome = text(displayName.isEmpty() ? "Your space. Your apps." : "Welcome, " + displayName, 23, Color.WHITE);
         welcome.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
         wallpaperLabel.addView(welcome);
         TextView sub = text("Simple OS runs inside the Simple app.", 13, Color.rgb(210, 229, 238));
@@ -419,16 +428,278 @@ public class SimpleOSActivity extends Activity {
 
     private void openSettings() {
         LinearLayout box = appContent();
-        TextView info = text("Simple OS\n\nRuns inside Simple Android.\n\nFiles are stored in:\n" + osHome.getAbsolutePath() +
-            "\n\nWindow controls: drag the title bar, use — to minimize, × to close, and drag the bottom edge to resize.\n\nApp format: .simple (JSON package with an HTML or text entry point).\n\nAndroid controls app installation and will always ask before installing an APK.", 13, Color.DKGRAY);
+        String username = getSharedPreferences("simpleos_setup", MODE_PRIVATE).getString("username", "");
+        String smail = username.isEmpty() ? "Not signed in" : username + "@smail.simple";
+        TextView info = text("Simple OS\n\nRuns inside the Simple app.\nAccount: " + smail +
+            "\n\nOS files: " + osHome.getAbsolutePath() +
+            "\n\nYour files in user/ are preserved when OS ZIP updates are installed.\n\nWindows-style windows: drag the title bar, — minimizes, × closes, and drag the bottom edge to resize.", 13, Color.DKGRAY);
         box.addView(info);
+        Button account = button(username.isEmpty() ? "Sign in / Create Simple Account" : "Manage Simple Account");
+        box.addView(account);
+        account.setOnClickListener(v -> showAccountDialog());
+        Button sync = button("Sync Simple OS settings");
+        box.addView(sync);
+        sync.setOnClickListener(v -> syncPreferences());
+        Button osUpdate = button("Check for Simple OS ZIP updates");
+        box.addView(osUpdate);
+        osUpdate.setOnClickListener(v -> checkForOsUpdates());
         Button open = button("Import a .simple app");
         box.addView(open);
         open.setOnClickListener(v -> pickSimpleApp());
-        Button update = button("Check for Simple APK updates");
-        box.addView(update);
-        update.setOnClickListener(v -> checkForUpdates());
-        addWindow("Settings", box, 440, 430);
+        Button apkUpdate = button("Check for Simple Android APK updates");
+        box.addView(apkUpdate);
+        apkUpdate.setOnClickListener(v -> checkForUpdates());
+        addWindow("Settings", box, 460, 560);
+    }
+
+
+    private void showSetupWizard() {
+        LinearLayout page = new LinearLayout(this);
+        page.setOrientation(LinearLayout.VERTICAL);
+        page.setGravity(Gravity.CENTER);
+        page.setPadding(dp(28), dp(28), dp(28), dp(28));
+        page.setBackgroundColor(BG);
+        TextView logo = text("SIMPLE OS", 30, Color.WHITE);
+        logo.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        page.addView(logo);
+        TextView heading = text("Welcome to your desktop", 21, Color.WHITE);
+        heading.setPadding(0, dp(18), 0, dp(8));
+        page.addView(heading);
+        TextView description = text("Let's set up your space. Your files stay on this device. You can connect Simple Accounts now or later.", 14, Color.LTGRAY);
+        page.addView(description);
+        EditText name = new EditText(this);
+        name.setSingleLine(true);
+        name.setHint("What should Simple call you?");
+        name.setTextColor(Color.WHITE);
+        name.setHintTextColor(Color.LTGRAY);
+        name.setPadding(dp(12), dp(8), dp(12), dp(8));
+        page.addView(name, new LinearLayout.LayoutParams(-1, dp(54)));
+        Button account = button("Sign in / Create Simple Account");
+        page.addView(account);
+        account.setOnClickListener(v -> showAccountDialog());
+        Button finish = button("Continue to Simple OS");
+        page.addView(finish);
+        finish.setOnClickListener(v -> {
+            String display = name.getText().toString().trim();
+            getSharedPreferences("simpleos_setup", MODE_PRIVATE).edit()
+                .putString("display_name", display).putBoolean("setup_complete", true).apply();
+            buildDesktop();
+        });
+        setContentView(page);
+    }
+
+    private void showAccountDialog() {
+        LinearLayout form = new LinearLayout(this);
+        form.setOrientation(LinearLayout.VERTICAL);
+        form.setPadding(dp(20), dp(8), dp(20), 0);
+        EditText username = new EditText(this);
+        username.setSingleLine(true);
+        username.setHint("Username (3–24 letters, numbers, _)");
+        form.addView(username);
+        EditText password = new EditText(this);
+        password.setSingleLine(true);
+        password.setHint("Password");
+        password.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        form.addView(password);
+        AlertDialog dialog = new AlertDialog.Builder(this).setTitle("Simple Accounts")
+            .setMessage("Sign in or create your Simple account. Your Smail address is username@smail.simple.")
+            .setView(form).setNegativeButton("Cancel", null)
+            .setNeutralButton("Create account", null).setPositiveButton("Sign in", null).create();
+        dialog.setOnShowListener(ignored -> {
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v ->
+                authenticateAccount(username.getText().toString(), password.getText().toString(), false, dialog));
+            dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener(v ->
+                authenticateAccount(username.getText().toString(), password.getText().toString(), true, dialog));
+        });
+        dialog.show();
+    }
+
+    private void authenticateAccount(String rawUsername, String password, boolean create, AlertDialog dialog) {
+        String username = rawUsername.trim().toLowerCase(Locale.ROOT);
+        if (!username.matches("[a-z0-9_]{3,24}") || password.length() < 8) {
+            Toast.makeText(this, "Use a 3–24 character username and a password of at least 8 characters.", Toast.LENGTH_LONG).show();
+            return;
+        }
+        dialog.dismiss();
+        Toast.makeText(this, create ? "Creating Simple Account..." : "Signing in...", Toast.LENGTH_SHORT).show();
+        new Thread(() -> {
+            try {
+                JSONObject result = create ? SimpleOSBackend.signUp(username, password) : SimpleOSBackend.signIn(username, password);
+                JSONObject user = result.optJSONObject("user");
+                String access = result.optString("access_token", "");
+                String refresh = result.optString("refresh_token", "");
+                if (access.isEmpty() || user == null) {
+                    runOnUiThread(() -> new AlertDialog.Builder(this).setTitle("Account created")
+                        .setMessage("Supabase did not return a signed-in session. If email confirmation is enabled, @smail.simple cannot receive the confirmation message. Turn off email confirmations in Supabase Authentication settings, then sign in.")
+                        .setPositiveButton("OK", null).show());
+                    return;
+                }
+                SimpleOSSession.save(this, access, refresh, user.optString("id", ""));
+                getSharedPreferences("simpleos_setup", MODE_PRIVATE).edit().putString("username", username).apply();
+                JSONObject profile = SimpleOSBackend.getProfile(access, user.optString("id", ""));
+                String address = profile.optString("smail_address", username + "@smail.simple");
+                runOnUiThread(() -> new AlertDialog.Builder(this).setTitle("Signed in")
+                    .setMessage("Connected to Simple Accounts as " + address).setPositiveButton("OK", null).show());
+                syncPreferences();
+            } catch (Exception e) {
+                String message = e.getMessage() == null ? "Account request failed." : e.getMessage();
+                runOnUiThread(() -> new AlertDialog.Builder(this).setTitle("Simple Accounts")
+                    .setMessage(message).setPositiveButton("OK", null).show());
+            }
+        }, "SimpleOS-Auth").start();
+    }
+
+    private void syncPreferences() {
+        String token = SimpleOSSession.getAccessToken(this);
+        if (token == null || token.isEmpty()) {
+            Toast.makeText(this, "Sign in to Simple Accounts first.", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        new Thread(() -> {
+            try {
+                String display = getSharedPreferences("simpleos_setup", MODE_PRIVATE).getString("display_name", "");
+                JSONObject settings = new JSONObject();
+                settings.put("display_name", display);
+                settings.put("os_version", getInstalledOsVersion());
+                SimpleOSBackend.savePreferences(token, settings);
+                runOnUiThread(() -> Toast.makeText(this, "Simple OS settings synced.", Toast.LENGTH_SHORT).show());
+            } catch (Exception e) {
+                String message = e.getMessage() == null ? "Settings sync failed." : e.getMessage();
+                runOnUiThread(() -> Toast.makeText(this, message, Toast.LENGTH_LONG).show());
+            }
+        }, "SimpleOS-Sync").start();
+    }
+
+    private String getInstalledOsVersion() {
+        try {
+            File installed = new File(osHome, "installed-os.json");
+            if (installed.isFile()) return new JSONObject(readFile(installed)).optString("version", "1.0.0");
+        } catch (Exception ignored) { }
+        return "1.0.0";
+    }
+
+    private void checkForOsUpdates() {
+        String token = SimpleOSSession.getAccessToken(this);
+        if (token == null || token.isEmpty()) {
+            new AlertDialog.Builder(this).setTitle("Sign in required")
+                .setMessage("Sign in to Simple Accounts to check for Simple OS ZIP updates.")
+                .setPositiveButton("Sign in", (d,w) -> showAccountDialog()).setNegativeButton("Cancel", null).show();
+            return;
+        }
+        Toast.makeText(this, "Checking Simple Accounts for OS updates...", Toast.LENGTH_SHORT).show();
+        new Thread(() -> {
+            try {
+                JSONObject release = SimpleOSBackend.latestOsRelease(token);
+                if (release == null) throw new Exception("No published Simple OS ZIP update is available yet.");
+                int latestCode = release.optInt("version_code", 0);
+                int installedCode = 0;
+                try { installedCode = new JSONObject(readFile(new File(osHome, "installed-os.json"))).optInt("version_code", 0); } catch (Exception ignored) { }
+                if (latestCode <= installedCode) {
+                    runOnUiThread(() -> Toast.makeText(this, "Simple OS is up to date.", Toast.LENGTH_LONG).show());
+                    return;
+                }
+                String packagePath = release.getString("package_path");
+                if (packagePath.startsWith("/") || packagePath.contains("..") || packagePath.contains("\\\\")) throw new Exception("The release package path is invalid.");
+                File zip = new File(getCacheDir(), "simple-os-update.zip");
+                SimpleOSBackend.downloadOsPackage(token, packagePath, zip);
+                String actualHash = sha256(zip);
+                if (!actualHash.equalsIgnoreCase(release.getString("sha256"))) throw new Exception("ZIP checksum verification failed. Nothing was installed.");
+                installOsZip(zip, release);
+                runOnUiThread(() -> new AlertDialog.Builder(this).setTitle("Simple OS updated")
+                    .setMessage("Installed Simple OS " + release.optString("version") + ". Your user files were kept.")
+                    .setPositiveButton("Restart desktop", (d,w) -> recreate()).show());
+            } catch (Exception e) {
+                String message = e.getMessage() == null ? "OS update failed." : e.getMessage();
+                runOnUiThread(() -> new AlertDialog.Builder(this).setTitle("Simple OS update")
+                    .setMessage(message).setPositiveButton("OK", null).show());
+            }
+        }, "SimpleOS-ZIP-Updater").start();
+    }
+
+    private String sha256(File file) throws Exception {
+        MessageDigest digest = MessageDigest.getInstance("SHA-256");
+        try (InputStream in = new FileInputStream(file)) {
+            byte[] buffer = new byte[16384]; int n;
+            while ((n = in.read(buffer)) > 0) digest.update(buffer, 0, n);
+        }
+        StringBuilder out = new StringBuilder();
+        for (byte b : digest.digest()) out.append(String.format(Locale.ROOT, "%02x", b & 0xff));
+        return out.toString();
+    }
+
+    private void installOsZip(File zip, JSONObject release) throws Exception {
+        File staging = new File(getCacheDir(), "simpleos-stage-" + System.currentTimeMillis());
+        if (!staging.mkdirs()) throw new Exception("Could not create update staging folder.");
+        int entries = 0; long totalBytes = 0;
+        try (ZipInputStream in = new ZipInputStream(new FileInputStream(zip))) {
+            ZipEntry entry;
+            while ((entry = in.getNextEntry()) != null) {
+                if (++entries > 2000) throw new Exception("OS package contains too many files.");
+                String name = entry.getName().replace("\\\\", "/");
+                if (name.startsWith("/") || name.matches("(?i)^[a-z]:.*") || name.contains("../") || name.equals("..")) throw new Exception("Unsafe path in OS ZIP.");
+                if (!(name.equals("manifest.json") || name.startsWith("system/") || name.startsWith("apps/") || name.startsWith("defaults/"))) {
+                    throw new Exception("Unexpected OS package path: " + name);
+                }
+                File target = new File(staging, name).getCanonicalFile();
+                if (!target.getPath().startsWith(staging.getCanonicalPath() + File.separator) && !target.equals(staging)) throw new Exception("Unsafe OS package path.");
+                if (entry.isDirectory()) target.mkdirs();
+                else {
+                    File parent = target.getParentFile(); if (parent != null) parent.mkdirs();
+                    try (FileOutputStream out = new FileOutputStream(target)) {
+                        byte[] buffer = new byte[8192]; int n;
+                        while ((n = in.read(buffer)) > 0) {
+                            totalBytes += n;
+                            if (totalBytes > 100L * 1024L * 1024L) throw new Exception("OS package expands beyond 100 MB.");
+                            out.write(buffer, 0, n);
+                        }
+                    }
+                }
+                in.closeEntry();
+            }
+            File manifestFile = new File(staging, "manifest.json");
+            if (!manifestFile.isFile()) throw new Exception("OS ZIP is missing manifest.json.");
+            JSONObject manifest = new JSONObject(readFile(manifestFile));
+            if (!"SIMPLE_OS_PACKAGE".equals(manifest.optString("format"))) throw new Exception("Unsupported Simple OS ZIP format.");
+            if (manifest.optInt("version_code", -1) != release.optInt("version_code", -2)) throw new Exception("ZIP version does not match the published release record.");
+            String[] managed = {"system", "apps", "defaults"};
+            File backup = new File(osHome, "backups/" + System.currentTimeMillis());
+            for (String dir : managed) {
+                File current = new File(osHome, dir);
+                if (current.exists()) copyDirectory(current, new File(backup, dir));
+            }
+            for (String dir : managed) {
+                File incoming = new File(staging, dir);
+                if (incoming.exists()) {
+                    File target = new File(osHome, dir);
+                    deleteDirectory(target);
+                    copyDirectory(incoming, target);
+                }
+            }
+            writeFile(new File(osHome, "installed-os.json"), manifest.toString(2));
+        } finally {
+            deleteDirectory(staging);
+            zip.delete();
+        }
+    }
+
+    private void copyDirectory(File source, File target) throws Exception {
+        if (source.isDirectory()) {
+            if (!target.exists() && !target.mkdirs()) throw new Exception("Could not create " + target.getName());
+            File[] children = source.listFiles();
+            if (children != null) for (File child : children) copyDirectory(child, new File(target, child.getName()));
+        } else {
+            File parent = target.getParentFile(); if (parent != null) parent.mkdirs();
+            try (InputStream in = new FileInputStream(source); OutputStream out = new FileOutputStream(target)) {
+                byte[] buffer = new byte[8192]; int n; while ((n = in.read(buffer)) > 0) out.write(buffer, 0, n);
+            }
+        }
+    }
+
+    private void deleteDirectory(File file) {
+        if (file == null || !file.exists()) return;
+        File[] children = file.listFiles();
+        if (children != null) for (File child : children) deleteDirectory(child);
+        file.delete();
     }
 
     private void checkForUpdates() {
