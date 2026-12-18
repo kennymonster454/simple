@@ -63,7 +63,7 @@ jobs:
       - name: Publish Android APK
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: simple-android-v2.2.2
+          tag_name: simple-android-v2.2.3
           name: Simple Android v2.2.2
           body: |
             Simple Android v2.2.2 includes the in-app Simple OS desktop.
