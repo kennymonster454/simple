@@ -63,7 +63,7 @@ function openWebView(){
  address.type="url";address.value="https://www.google.com";address.placeholder="Search or enter a website";address.style.flex="1";address.style.minWidth="120px";
  viewport.className="browser-frame";viewport.style.position="relative";viewport.style.overflow="hidden";
  const back=btn("←",()=>call("webViewBack")),forward=btn("→",()=>call("webViewForward")),reload=btn("↻",()=>call("webViewReload"));
- function navigate(){let value=address.value.trim();if(!value)return;if(!/^https?:\/\//i.test(value))value=/\s/.test(value)?"https://www.google.com/search?q="+encodeURIComponent(value):"https://"+value;try{const parsed=new URL(value);if(parsed.protocol!=="http:"&&parsed.protocol!=="https:")throw Error();address.value=parsed.href;call("navigateWebView",parsed.href)}catch{alert("Enter a valid website address.")}}
+ function navigate(){let value=address.value.trim();if(!value)return;if(!/^https?:\/\//i.test(value))value=/\s/.test(value)?"https://www.google.com/search?q="+encodeURIComponent(value):"https://"+value;try{const parsed=new URL(value);if(parsed.protocol!=="http:"&&parsed.protocol!=="https:")throw Error();address.value=parsed.href;lastUrl=parsed.href;call("navigateWebView",parsed.href)}catch{alert("Enter a valid website address.")}}
  const go=btn("Go",navigate,true);address.addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();navigate()}});
  bar.append(back,forward,reload,address,go);p.append(bar,viewport);
  const win=makeWindow("WebView 2.0","◎",p,760,560);
