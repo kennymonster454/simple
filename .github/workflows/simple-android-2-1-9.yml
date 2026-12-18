@@ -84,6 +84,6 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: Simple-Android-2.2.0-SIGNED-APK
-          path: release-output/Simple-Android-2.1.9.apk
+          path: release-output/Simple-Android-2.2.0.apk
           if-no-files-found: error
           retention-days: 14
