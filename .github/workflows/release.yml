@@ -5,7 +5,12 @@ on:
   push:
     branches: [main]
     paths:
-      - "app/android/**"
+      - "app/android/app/src/main/java/**"
+      - "app/android/app/src/main/AndroidManifest.xml"
+      - "app/android/app/src/main/res/**"
+      - "app/android/app/build.gradle"
+      - "app/android/build.gradle"
+      - "app/android/settings.gradle"
       - ".github/workflows/release.yml"
 
 permissions:
