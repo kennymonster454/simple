@@ -76,8 +76,14 @@ public class AiCloudService extends Service {
                     ? !prefs.getString("encrypted_roblox_key","").isEmpty() && !prefs.getString("roblox_universe_id","").isEmpty()
                     : false;
                 boolean connected=false;
-                try{connected="Roblox Open Cloud".equals(mode)?configured:discoverMcpTools().length()>0;}catch(Exception ignored){}
-                s.put("mcpConnected",connected);respond(out,200,"OK",s.toString());return;
+                try{
+                    if("Roblox Open Cloud".equals(mode)) connected=configured;
+                    else if("Groq.cpl".equals(mode)) connected=probeGroqCpl();
+                    else connected=discoverMcpTools().length()>0;
+                }catch(Exception ignored){}
+                s.put("mcpConnected",connected);
+                s.put("groqCplConnected","Groq.cpl".equals(mode)&&connected);
+                respond(out,200,"OK",s.toString());return;
             }
             if(!"POST".equals(method)||!"/v1/chat/completions".equals(path)){respond(out,404,"Not Found","{\"error\":\"Unknown AI Cloud endpoint\"}");return;}
             if(length<1||length>1048576){respond(out,400,"Bad Request","{\"error\":\"Invalid request body\"}");return;}
@@ -89,12 +95,18 @@ public class AiCloudService extends Service {
             JSONArray messages=body.optJSONArray("messages");if(messages==null)messages=new JSONArray();
             String mode=prefs.getString("mcp_mode","Simple MCP");
             boolean robloxMode="Roblox Open Cloud".equals(mode);
+            boolean groqCplMode="Groq.cpl".equals(mode);
             JSONArray tools=new JSONArray();String mcpError="";
-            try{tools=robloxMode?RobloxOpenCloud.tools():discoverMcpTools();}
-            catch(Exception e){mcpError=e.getMessage()==null?mode+" unavailable":e.getMessage();}
+            try{
+                if(robloxMode) tools=RobloxOpenCloud.tools();
+                else if(!groqCplMode) tools=discoverMcpTools();
+            }catch(Exception e){mcpError=e.getMessage()==null?mode+" unavailable":e.getMessage();}
             if(robloxMode) {
                 messages.put(0,new JSONObject().put("role","system").put("content",
                     "You are AI Cloud in Roblox Open Cloud mode. Use only the supplied read-only Roblox Open Cloud tools to inspect the configured Roblox experience. When asked to build game content, write complete Luau scripts and explain where they belong in Roblox Studio. This Android Open Cloud connection cannot edit Studio's 3D Workspace, insert parts, or run Studio plugins. Never claim you changed the live game or created objects. Do not ask the user to share API keys in chat."));
+            } else if(groqCplMode) {
+                messages.put(0,new JSONObject().put("role","system").put("content",
+                    "Groq.cpl shell connection mode is active. Confirm clearly that Groq.cpl is hooked up to AI Cloud when asked about the connection. Do not claim the connection is active unless the Groq.cpl localhost health check succeeded."));
             }
             body.put("messages",messages);
             JSONArray openAiTools=toOpenAiTools(tools);
@@ -130,6 +142,15 @@ public class AiCloudService extends Service {
                 (robloxMode?". Check the Roblox API key, Universe ID, and its read scopes.":". Start it in Simple with 'simple mcp start'.")+")";
             writeSse(out,answer);
         }catch(Exception e){try{OutputStream out=socket.getOutputStream();respond(out,502,"Bad Gateway",new JSONObject().put("error",e.getMessage()==null?"AI Cloud request failed":e.getMessage()).toString());}catch(Exception ignored){}}
+    }
+    private boolean probeGroqCpl(){
+        HttpURLConnection c=null;
+        try{
+            c=(HttpURLConnection)new URL("http://127.0.0.1:10000/health").openConnection();
+            c.setConnectTimeout(1200);c.setReadTimeout(1200);c.setRequestMethod("GET");
+            return c.getResponseCode()==200;
+        }catch(Exception ignored){return false;}
+        finally{if(c!=null)c.disconnect();}
     }
     private JSONObject providerRequest(String base,String key,JSONObject body)throws Exception{
         String target=base.endsWith("/chat/completions")?base:(base.endsWith("/v1")?base+"/chat/completions":base+"/v1/chat/completions");
