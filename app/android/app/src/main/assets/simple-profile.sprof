@@ -28,7 +28,7 @@
   "commands": [
     {
       "id": "simple-os-launch",
-      "pattern": "^(simpleoOS|os|os start|app command run simpleoOS)$",
+      "pattern": "^(oOS|os|os start|app command run simpleoOS)$",
       "action": "launch-simple-os",
       "platforms": [
         "android"
