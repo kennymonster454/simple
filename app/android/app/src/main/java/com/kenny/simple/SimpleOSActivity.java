@@ -145,6 +145,10 @@ public class SimpleOSActivity extends Activity {
         start.setBackgroundTintList(android.content.res.ColorStateList.valueOf(ACCENT));
         taskbar.addView(start, new LinearLayout.LayoutParams(-2, dp(42)));
         start.setOnClickListener(v -> showStartMenu(v));
+        Button settingsQuick = button("Settings");
+        settingsQuick.setTextColor(Color.WHITE);
+        taskbar.addView(settingsQuick, new LinearLayout.LayoutParams(-2, dp(42)));
+        settingsQuick.setOnClickListener(v -> openSettings());
         TextView status = text("  Simple OS  ·  " + osHome.getName(), 12, Color.LTGRAY);
         taskbar.addView(status, new LinearLayout.LayoutParams(0, -2, 1));
         Button exit = button("Exit OS");
