@@ -170,6 +170,10 @@ public class SimpleOSActivity extends Activity {
         settingsQuick.setTextColor(Color.WHITE);
         taskbar.addView(settingsQuick, new LinearLayout.LayoutParams(-2, dp(42)));
         settingsQuick.setOnClickListener(v -> openSettings());
+        Button osUpdateQuick = button("Update OS");
+        osUpdateQuick.setTextColor(Color.WHITE);
+        taskbar.addView(osUpdateQuick, new LinearLayout.LayoutParams(-2, dp(42)));
+        osUpdateQuick.setOnClickListener(v -> checkForOsUpdates());
         HorizontalScrollView runningScroll = new HorizontalScrollView(this);
         runningScroll.setHorizontalScrollBarEnabled(false);
         runningScroll.setVerticalScrollBarEnabled(false);
@@ -287,6 +291,7 @@ public class SimpleOSActivity extends Activity {
             case "native:browser": openBrowser("https://www.google.com"); break;
             case "native:terminal": openTerminal(); break;
             case "native:settings": openSettings(); break;
+            case "native:os-update": checkForOsUpdates(); break;
             case "native:simple-apps": pickSimpleApp(); break;
             default:
                 Toast.makeText(this, "This app entry is not supported by this SimpleOS engine.", Toast.LENGTH_LONG).show();
@@ -313,6 +318,8 @@ public class SimpleOSActivity extends Activity {
             labels.add("Simple Apps"); entries.add("native:simple-apps");
             labels.add("Settings"); entries.add("native:settings");
         }
+        labels.add("Update OS");
+        entries.add("native:os-update");
         labels.add("Exit Simple OS");
         entries.add("native:exit");
         new AlertDialog.Builder(this).setTitle("Start").setItems(labels.toArray(new String[0]), (d, which) -> {
