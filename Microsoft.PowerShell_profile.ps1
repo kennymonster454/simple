@@ -864,8 +864,9 @@ p{margin:7px 0;color:#d5eadd}
     }
 }
 ) {
-                        if ($SimpleArgs.Count -gt 1) { simple (@($best) + @($SimpleArgs[1..($SimpleArgs.Count - 1)])) }
-                        else { simple $best }
+                        $correctedArgs = @($best)
+                        if ($SimpleArgs.Count -gt 1) { $correctedArgs += $SimpleArgs[1..($SimpleArgs.Count - 1)] }
+                        simple @correctedArgs
                         return
                     }
                 }
