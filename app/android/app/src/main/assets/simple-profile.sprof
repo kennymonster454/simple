@@ -3,7 +3,7 @@
   "formatVersion": 1,
   "name": "Simple",
   "sourceVersion": "3.7.1",
-  "profileVersion": "1.0.11",
+  "profileVersion": "1.0.12",
   "description": "Simple Android-native profile with profile-driven command aliases and spelling correction, profile-driven hidden browser shortcuts, automatic profile migration, browser session restoration, HTML page creation, and on-demand MCP access to registered commands and features.",
   "aliases": {
     "shwo": "show",
