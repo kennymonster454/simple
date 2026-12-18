@@ -227,6 +227,11 @@ public class SimpleOSActivity extends Activity {
         int top = dp(Math.max(0, y));
         int w = dp(Math.max(80, width));
         int h = dp(Math.max(80, height));
+        ViewGroup.LayoutParams existing = embeddedWebView.getLayoutParams();
+        if (existing instanceof FrameLayout.LayoutParams) {
+            FrameLayout.LayoutParams current = (FrameLayout.LayoutParams) existing;
+            if (current.width == w && current.height == h && current.leftMargin == left && current.topMargin == top) return;
+        }
         FrameLayout.LayoutParams params = new FrameLayout.LayoutParams(w, h);
         params.leftMargin = left;
         params.topMargin = top;
