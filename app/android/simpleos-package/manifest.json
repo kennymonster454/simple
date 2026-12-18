@@ -1,10 +1,10 @@
 {
   "format": "SIMPLE_OS_PACKAGE",
   "name": "Simple OS",
-  "version": "1.0.3",
-  "version_code": 4,
-  "min_app_version_code": 223,
-  "description": "ZIP-owned desktop shell, responsive window manager, and packaged Files, Notes, Smail, Browser, Terminal, and Settings interfaces.",
+  "version": "1.0.4",
+  "version_code": 5,
+  "min_app_version_code": 227,
+  "description": "ZIP-owned Simple OS desktop shell, responsive window manager, and packaged Files, Notes, Smail, Browser, Terminal, and Settings interfaces.",
   "contents": [
     "desktop/index.html",
     "desktop/css/desktop.css",
