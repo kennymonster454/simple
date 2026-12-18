@@ -1,6 +1,10 @@
 name: Build Simple Android APK
 
 on:
+  pull_request:
+    paths:
+      - "app/android/**"
+      - ".github/workflows/debug-apk.yml"
   workflow_dispatch:
   push:
     branches: [main]
@@ -35,25 +39,25 @@ jobs:
       - name: Verify and name APK
         run: |
           mkdir -p apk-output
-          cp app/android/app/build/outputs/apk/debug/app-debug.apk apk-output/Simple-Android-2.1.6-debug.apk
-          test -s apk-output/Simple-Android-2.1.6-debug.apk
+          cp app/android/app/build/outputs/apk/debug/app-debug.apk apk-output/Simple-Android-2.2.1-debug.apk
+          test -s apk-output/Simple-Android-2.2.1-debug.apk
       - name: Upload installable APK
         uses: actions/upload-artifact@v4
         with:
-          name: Simple-Android-2.1.6-APK
-          path: apk-output/Simple-Android-2.1.6-debug.apk
+          name: Simple-Android-2.2.1-APK
+          path: apk-output/Simple-Android-2.2.1-debug.apk
           if-no-files-found: error
           retention-days: 30
       - name: Publish APK to GitHub Releases
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: simple-android-debug-v2.1.6
-          name: Simple Android v2.1.6 (Debug Test)
+          tag_name: simple-android-debug-v2.2.1
+          name: Simple Android v2.2.1 (Debug Test)
           body: |
             TEST BUILD ONLY — debug-signed with a runner-generated key.
             This APK is not an update for an existing installation. Do not
             use it to replace the signed production release. Production APKs
             are published by the separate persistent-signing release workflow.
-          files: apk-output/Simple-Android-2.1.6-debug.apk
+          files: apk-output/Simple-Android-2.2.1-debug.apk
           prerelease: true
           make_latest: false
