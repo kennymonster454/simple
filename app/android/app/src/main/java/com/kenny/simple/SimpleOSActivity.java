@@ -966,7 +966,7 @@ public class SimpleOSActivity extends Activity {
             ZipEntry entry;
             while ((entry = in.getNextEntry()) != null) {
                 if (++entries > 2000) throw new Exception("OS package contains too many files.");
-                String name = entry.getName().replace("\\\\", "/");
+                String name = entry.getName().replace("\\", "/");
                 if (name.startsWith("/") || name.matches("(?i)^[a-z]:.*") || name.contains("../") || name.equals("..")) throw new Exception("Unsafe path in OS ZIP.");
                 if (!(name.equals("manifest.json") || name.startsWith("desktop/") || name.startsWith("system/") || name.startsWith("apps/") || name.startsWith("defaults/") || name.startsWith("resources/") || name.startsWith("themes/"))) {
                     throw new Exception("Unexpected OS package path: " + name);
