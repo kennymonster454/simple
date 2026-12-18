@@ -574,6 +574,7 @@ public class MainActivity extends Activity {
             case "vector-ip": vectorIp=m.group(1).trim(); getPreferences(0).edit().putString("vector_ip",vectorIp).apply(); line("Vector IP: "+vectorIp); break;
             case "open-window": openWindow(m.group(1)); break;
             case "open-browser": openBrowserTarget(m.group(1)); break;
+            case "open-browser-home": showBrowser(null,null,"Simple Browser"); break;
             case "browser-session-setting": setBrowserSession(m.group(1)); break;
             case "browser-session-clear": forgetBrowserTab(); break;
             case "browser-session-status": showBrowserSessionStatus(); break;
