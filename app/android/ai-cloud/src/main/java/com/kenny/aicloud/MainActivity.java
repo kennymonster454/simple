@@ -107,7 +107,7 @@ public class MainActivity extends Activity {
 
         content.addView(text("Tool mode", 14, Color.WHITE, true));
         mcpMode = new Spinner(this);
-        String[] modes = {"Simple MCP", "Roblox Open Cloud"};
+        String[] modes = {"Simple MCP", "Roblox Open Cloud", "Groq.cpl"};
         ArrayAdapter<String> modeAdapter = new ArrayAdapter<>(this, android.R.layout.simple_spinner_dropdown_item, modes);
         mcpMode.setAdapter(modeAdapter);
         content.addView(mcpMode, new LinearLayout.LayoutParams(-1, dp(48)));
@@ -157,7 +157,7 @@ public class MainActivity extends Activity {
         endpoint.setText(prefs.getString("endpoint", "https://api.groq.com/openai/v1"));
         model.setText(prefs.getString("model", ""));
         String savedMode = prefs.getString("mcp_mode", "Simple MCP");
-        mcpMode.setSelection("Roblox Open Cloud".equals(savedMode) ? 1 : 0);
+        mcpMode.setSelection("Roblox Open Cloud".equals(savedMode) ? 1 : ("Groq.cpl".equals(savedMode) ? 2 : 0));
         universeId.setText(prefs.getString("roblox_universe_id", ""));
         active = prefs.getBoolean("active", false);
         if (active) {
@@ -199,6 +199,21 @@ public class MainActivity extends Activity {
         return new String(cipher.doFinal(Base64.decode(parts[1], Base64.NO_WRAP)), StandardCharsets.UTF_8);
     }
 
+    private boolean probeGroqCpl() {
+        HttpURLConnection connection = null;
+        try {
+            connection = (HttpURLConnection) new URL("http://127.0.0.1:10000/health").openConnection();
+            connection.setConnectTimeout(1200);
+            connection.setReadTimeout(1200);
+            connection.setRequestMethod("GET");
+            return connection.getResponseCode() == 200;
+        } catch (Exception ignored) {
+            return false;
+        } finally {
+            if (connection != null) connection.disconnect();
+        }
+    }
+
     private void activate() {
         String selected = provider.getSelectedItem().toString();
         String url = endpoint.getText().toString().trim();
@@ -214,6 +229,12 @@ public class MainActivity extends Activity {
             }
             if (robloxKey.isEmpty() && prefs.getString("encrypted_roblox_key", "").isEmpty()) {
                 status("Add a Roblox Open Cloud API key first.");
+                return;
+            }
+        }
+        if ("Groq.cpl".equals(selectedMode)) {
+            if (!probeGroqCpl()) {
+                status("Groq.cpl is not running. Open Groq.cpl first, then activate this mode.");
                 return;
             }
         }
