@@ -78,9 +78,9 @@ public class SimpleOSActivity extends Activity {
         osHome = new File(ext == null ? getFilesDir() : ext, "SimpleOS");
         if (!osHome.exists()) osHome.mkdirs();
         new File(osHome, "user").mkdirs();
-        try { ensureDefaultPackage(); } catch (Exception ignored) { }
         SharedPreferences setup = getSharedPreferences("simpleos_setup", MODE_PRIVATE);
-        if (setup.getBoolean("setup_complete", false)) buildDesktop();
+        // The installed ZIP is the sole source of desktop UI. Never copy desktop assets from the APK.
+        if (setup.getBoolean("setup_complete", false) && new File(osHome, "desktop/index.html").isFile()) buildDesktop();
         else showSetupWizard();
     }
 
@@ -866,8 +866,16 @@ public class SimpleOSActivity extends Activity {
         finish.setOnClickListener(v -> {
             String display = name.getText().toString().trim();
             getSharedPreferences("simpleos_setup", MODE_PRIVATE).edit()
-                .putString("display_name", display).putBoolean("setup_complete", true).apply();
-            buildDesktop();
+                .putString("display_name", display).apply();
+            String refresh = SimpleOSSession.getRefreshToken(this);
+            String userId = SimpleOSSession.getUserId(this);
+            if (refresh == null || refresh.isEmpty() || userId == null || userId.isEmpty()) {
+                new AlertDialog.Builder(this).setTitle("Simple Account required")
+                    .setMessage("Sign in to download the latest SimpleOS desktop ZIP. The desktop is no longer bundled inside the APK.")
+                    .setPositiveButton("Sign in", (d,w) -> showAccountDialog()).setNegativeButton("Cancel", null).show();
+                return;
+            }
+            checkForOsUpdates();
         });
         setContentView(page);
     }
@@ -1007,9 +1015,18 @@ public class SimpleOSActivity extends Activity {
                 String actualHash = sha256(zip);
                 if (!actualHash.equalsIgnoreCase(release.getString("sha256"))) throw new Exception("ZIP checksum verification failed. Nothing was installed.");
                 installOsZip(zip, release);
-                runOnUiThread(() -> new AlertDialog.Builder(this).setTitle("Simple OS updated")
-                    .setMessage("Installed Simple OS " + release.optString("version") + ". Your user files were kept.")
-                    .setPositiveButton("Restart desktop", (d,w) -> recreate()).show());
+                runOnUiThread(() -> {
+                    SharedPreferences setup = getSharedPreferences("simpleos_setup", MODE_PRIVATE);
+                    if (!setup.getBoolean("setup_complete", false)) {
+                        setup.edit().putBoolean("setup_complete", true).apply();
+                        Toast.makeText(this, "Downloaded SimpleOS " + release.optString("version") + ".", Toast.LENGTH_LONG).show();
+                        buildDesktop();
+                    } else {
+                        new AlertDialog.Builder(this).setTitle("Simple OS updated")
+                            .setMessage("Installed Simple OS " + release.optString("version") + ". Your user files were kept.")
+                            .setPositiveButton("Restart desktop", (d,w) -> recreate()).show();
+                    }
+                });
             } catch (Exception e) {
                 String message = e.getMessage() == null ? "OS update failed." : e.getMessage();
                 if (message.toLowerCase(Locale.ROOT).contains("refresh token")
