@@ -74,7 +74,7 @@ function openSettings(){
  const p=page();[["About Simple OS","The desktop and app interfaces are loaded from the installed Simple OS package."],["Personalization","Themes and desktop settings are stored with your Simple OS files."],["Updates","OS ZIP updates and Android APK updates are separate."]].forEach(([title,desc])=>{const c=document.createElement("section");c.className="settings-card";c.innerHTML="<strong>"+esc(title)+"</strong><p>"+esc(desc)+"</p>";p.append(c)});
  const bar=document.createElement("div");bar.className="app-toolbar";bar.append(btn("Simple Accounts",()=>call("openAccounts")),btn("Update OS",()=>call("checkForOsUpdates"),true),btn("APK updates",()=>call("checkForApkUpdates")));p.append(bar);makeWindow("Settings","⚙",p,490,440);
 }
-$("#start-button").addEventListener("click",()=>$("#start-menu").classList.toggle("hidden"));$("#quick-settings").addEventListener("click",openSettings);
+$("#start-button").addEventListener("click",()=>$("#start-menu").classList.toggle("hidden"));$("#update-os-button").addEventListener("click",()=>call("checkForOsUpdates"));$("#quick-settings").addEventListener("click",openSettings);
 $("#start-menu").addEventListener("click",e=>{const a=e.target.closest("[data-action]")?.dataset.action;if(a==="update-os")call("checkForOsUpdates");if(a==="settings")openSettings();if(a==="exit")call("exitOs")});
 document.addEventListener("pointerdown",e=>{if(!e.target.closest("#start-menu")&&!e.target.closest("#start-button"))$("#start-menu").classList.add("hidden")});
 loadSettings();launchers();
