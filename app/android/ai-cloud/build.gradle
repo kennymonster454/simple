@@ -1,9 +1,9 @@
 plugins { id 'com.android.application' }
 
-def releaseStoreFile = System.getenv("SIMPLE_RELEASE_KEYSTORE_FILE")
-def releaseStorePassword = System.getenv("SIMPLE_RELEASE_STORE_PASSWORD")
-def releaseKeyAlias = System.getenv("SIMPLE_RELEASE_KEY_ALIAS")
-def releaseKeyPassword = System.getenv("SIMPLE_RELEASE_KEY_PASSWORD")
+def releaseStoreFile = System.getenv("AI_CLOUD_KEYSTORE_PATH") ?: System.getenv("SIMPLE_RELEASE_KEYSTORE_FILE")
+def releaseStorePassword = System.getenv("AI_CLOUD_STORE_PASSWORD") ?: System.getenv("SIMPLE_RELEASE_STORE_PASSWORD")
+def releaseKeyAlias = System.getenv("AI_CLOUD_KEY_ALIAS") ?: System.getenv("SIMPLE_RELEASE_KEY_ALIAS")
+def releaseKeyPassword = System.getenv("AI_CLOUD_KEY_PASSWORD") ?: System.getenv("SIMPLE_RELEASE_KEY_PASSWORD")
 
 android {
     namespace 'com.kenny.aicloud'
@@ -12,8 +12,8 @@ android {
         applicationId 'com.kenny.aicloud'
         minSdk 26
         targetSdk 36
-        versionCode 3
-        versionName '1.0.2'
+        versionCode 4
+        versionName '1.1.0'
     }
     signingConfigs {
         release {
