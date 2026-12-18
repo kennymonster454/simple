@@ -1,0 +1,60 @@
+name: Build Simple OS ZIP
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "app/android/simpleos-package/**"
+      - ".github/workflows/simpleos-zip.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Validate package manifest and folders
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          root = Path("app/android/simpleos-package")
+          manifest = json.loads((root / "manifest.json").read_text())
+          assert manifest.get("format") == "SIMPLE_OS_PACKAGE"
+          assert manifest.get("version")
+          assert int(manifest.get("version_code", 0)) > 0
+          for folder in ("system", "apps", "defaults"):
+              assert (root / folder).is_dir(), f"Missing {folder}/"
+          for path in manifest.get("contents", []):
+              target = (root / path).resolve()
+              assert target.is_relative_to(root.resolve()) and target.is_file(), f"Missing or unsafe package file: {path}"
+          print(f"Validated Simple OS {manifest['version']} (code {manifest['version_code']})")
+          PY
+
+      - name: Build ZIP and checksum
+        shell: bash
+        run: |
+          set -euo pipefail
+          VERSION="$(python3 -c 'import json; print(json.load(open("app/android/simpleos-package/manifest.json"))["version"])')"
+          mkdir -p release-output
+          cd app/android/simpleos-package
+          zip -qr "../../../release-output/SimpleOS-$VERSION.zip" manifest.json system apps defaults
+          cd ../../../
+          sha256sum "release-output/SimpleOS-$VERSION.zip" > "release-output/SimpleOS-$VERSION.sha256"
+          unzip -l "release-output/SimpleOS-$VERSION.zip"
+          cat "release-output/SimpleOS-$VERSION.sha256"
+
+      - name: Upload ZIP artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: SimpleOS-ZIP-Package
+          path: release-output/*
+          if-no-files-found: error
+          retention-days: 30
