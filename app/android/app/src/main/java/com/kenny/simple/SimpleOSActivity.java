@@ -1,0 +1,530 @@
+package com.kenny.simple;
+
+import android.app.Activity;
+import android.app.AlertDialog;
+import android.content.Intent;
+import android.graphics.Color;
+import android.graphics.Typeface;
+import android.net.Uri;
+import android.os.Bundle;
+import android.view.Gravity;
+import android.view.MotionEvent;
+import android.view.View;
+import android.view.ViewGroup;
+import android.webkit.WebSettings;
+import android.webkit.WebView;
+import android.widget.Button;
+import android.widget.EditText;
+import android.widget.FrameLayout;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.TextView;
+import android.widget.Toast;
+
+import org.json.JSONObject;
+
+import java.io.BufferedReader;
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
+import java.text.DateFormat;
+import java.util.ArrayList;
+import java.util.Date;
+import java.util.Locale;
+
+/** Simple OS: a desktop environment hosted inside the Simple Android application. */
+public class SimpleOSActivity extends Activity {
+    private static final int PICK_SIMPLE_APP = 701;
+    private static final int PICK_ANY_FILE = 702;
+    private static final int BG = Color.rgb(13, 29, 48);
+    private static final int PANEL = Color.rgb(22, 43, 65);
+    private static final int ACCENT = Color.rgb(79, 190, 142);
+    private FrameLayout desktop;
+    private LinearLayout taskbar;
+    private File osHome;
+    private int windowCount = 0;
+    private final ArrayList<View> openWindows = new ArrayList<>();
+
+    @Override public void onCreate(Bundle state) {
+        super.onCreate(state);
+        getWindow().setStatusBarColor(Color.rgb(8, 19, 33));
+        getWindow().setNavigationBarColor(Color.rgb(8, 19, 33));
+        File ext = getExternalFilesDir(null);
+        osHome = new File(ext == null ? getFilesDir() : ext, "SimpleOS");
+        if (!osHome.exists()) osHome.mkdirs();
+        buildDesktop();
+    }
+
+    private int dp(float value) { return (int)(value * getResources().getDisplayMetrics().density + 0.5f); }
+
+    private TextView text(String value, int size, int color) {
+        TextView v = new TextView(this);
+        v.setText(value); v.setTextSize(size); v.setTextColor(color);
+        return v;
+    }
+
+    private Button button(String label) {
+        Button b = new Button(this);
+        b.setText(label);
+        b.setAllCaps(false);
+        return b;
+    }
+
+    private void buildDesktop() {
+        LinearLayout root = new LinearLayout(this);
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.setBackgroundColor(BG);
+
+        LinearLayout top = new LinearLayout(this);
+        top.setGravity(Gravity.CENTER_VERTICAL);
+        top.setPadding(dp(14), 0, dp(14), 0);
+        top.setBackgroundColor(Color.rgb(8, 19, 33));
+        TextView brand = text("SIMPLE OS", 16, Color.WHITE);
+        brand.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        top.addView(brand, new LinearLayout.LayoutParams(0, dp(48), 1));
+        TextView clock = text(DateFormat.getTimeInstance(DateFormat.SHORT).format(new Date()), 13, Color.LTGRAY);
+        top.addView(clock);
+        root.addView(top, new LinearLayout.LayoutParams(-1, dp(48)));
+
+        desktop = new FrameLayout(this);
+        desktop.setBackgroundColor(Color.rgb(18, 53, 73));
+        root.addView(desktop, new LinearLayout.LayoutParams(-1, 0, 1));
+
+        LinearLayout wallpaperLabel = new LinearLayout(this);
+        wallpaperLabel.setOrientation(LinearLayout.VERTICAL);
+        wallpaperLabel.setPadding(dp(18), dp(18), dp(18), dp(18));
+        TextView welcome = text("Your space. Your apps.", 23, Color.WHITE);
+        welcome.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        wallpaperLabel.addView(welcome);
+        TextView sub = text("Simple OS runs inside the Simple app.", 13, Color.rgb(210, 229, 238));
+        wallpaperLabel.addView(sub);
+        FrameLayout.LayoutParams labelParams = new FrameLayout.LayoutParams(-2, -2, Gravity.TOP | Gravity.LEFT);
+        desktop.addView(wallpaperLabel, labelParams);
+
+        LinearLayout icons = new LinearLayout(this);
+        icons.setOrientation(LinearLayout.VERTICAL);
+        icons.setPadding(dp(10), dp(8), dp(10), dp(8));
+        FrameLayout.LayoutParams iconParams = new FrameLayout.LayoutParams(dp(104), -2, Gravity.TOP | Gravity.LEFT);
+        iconParams.topMargin = dp(112);
+        desktop.addView(icons, iconParams);
+        addDesktopIcon(icons, "Files", "Browse storage", () -> openFiles());
+        addDesktopIcon(icons, "Notes", "Write a note", () -> openNotes(null));
+        addDesktopIcon(icons, "Browser", "Open a web page", () -> openBrowser("https://www.google.com"));
+        addDesktopIcon(icons, "Terminal", "Simple OS commands", () -> openTerminal());
+        addDesktopIcon(icons, "Apps", "Open a .simple app", () -> pickSimpleApp());
+        addDesktopIcon(icons, "Settings", "OS information", () -> openSettings());
+
+        taskbar = new LinearLayout(this);
+        taskbar.setGravity(Gravity.CENTER_VERTICAL);
+        taskbar.setPadding(dp(8), dp(4), dp(8), dp(4));
+        taskbar.setBackgroundColor(Color.rgb(8, 19, 33));
+        Button start = button("Simple");
+        start.setTextColor(Color.WHITE);
+        start.setBackgroundTintList(android.content.res.ColorStateList.valueOf(ACCENT));
+        taskbar.addView(start, new LinearLayout.LayoutParams(-2, dp(42)));
+        start.setOnClickListener(v -> showStartMenu(v));
+        TextView status = text("  Simple OS  ·  " + osHome.getName(), 12, Color.LTGRAY);
+        taskbar.addView(status, new LinearLayout.LayoutParams(0, -2, 1));
+        Button exit = button("Exit OS");
+        taskbar.addView(exit, new LinearLayout.LayoutParams(-2, dp(42)));
+        exit.setOnClickListener(v -> finish());
+        root.addView(taskbar, new LinearLayout.LayoutParams(-1, dp(54)));
+
+        setContentView(root);
+    }
+
+    private void addDesktopIcon(LinearLayout parent, String name, String detail, Runnable action) {
+        LinearLayout item = new LinearLayout(this);
+        item.setOrientation(LinearLayout.VERTICAL);
+        item.setGravity(Gravity.CENTER);
+        item.setPadding(dp(4), dp(8), dp(4), dp(8));
+        item.setBackgroundColor(Color.argb(35, 255, 255, 255));
+        TextView glyph = text(iconFor(name), 27, Color.WHITE);
+        glyph.setGravity(Gravity.CENTER);
+        item.addView(glyph);
+        TextView title = text(name, 13, Color.WHITE);
+        title.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        title.setGravity(Gravity.CENTER);
+        item.addView(title);
+        TextView caption = text(detail, 9, Color.rgb(220, 230, 238));
+        caption.setGravity(Gravity.CENTER);
+        item.addView(caption);
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, -2);
+        p.bottomMargin = dp(7);
+        parent.addView(item, p);
+        item.setOnClickListener(v -> action.run());
+    }
+
+    private String iconFor(String name) {
+        if (name.equals("Files")) return "▣";
+        if (name.equals("Notes")) return "▤";
+        if (name.equals("Browser")) return "◎";
+        if (name.equals("Terminal")) return ">_";
+        if (name.equals("Apps")) return "▦";
+        return "⚙";
+    }
+
+    private void showStartMenu(View anchor) {
+        String[] choices = {"Files", "Notes", "Browser", "Terminal", "Open .simple app", "Settings"};
+        new AlertDialog.Builder(this).setTitle("Simple OS").setItems(choices, (d, which) -> {
+            switch (which) {
+                case 0: openFiles(); break;
+                case 1: openNotes(null); break;
+                case 2: openBrowser("https://www.google.com"); break;
+                case 3: openTerminal(); break;
+                case 4: pickSimpleApp(); break;
+                default: openSettings(); break;
+            }
+        }).show();
+    }
+
+    private void addWindow(String title, View content, int preferredWidth, int preferredHeight) {
+        LinearLayout shell = new LinearLayout(this);
+        shell.setOrientation(LinearLayout.VERTICAL);
+        shell.setBackgroundColor(Color.rgb(239, 244, 248));
+        shell.setElevation(dp(12));
+
+        LinearLayout titleBar = new LinearLayout(this);
+        titleBar.setGravity(Gravity.CENTER_VERTICAL);
+        titleBar.setPadding(dp(12), 0, dp(5), 0);
+        titleBar.setBackgroundColor(Color.rgb(16, 35, 55));
+        TextView caption = text(title, 14, Color.WHITE);
+        caption.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        titleBar.addView(caption, new LinearLayout.LayoutParams(0, dp(42), 1));
+        Button minimize = button("—");
+        minimize.setTextColor(Color.WHITE);
+        titleBar.addView(minimize, new LinearLayout.LayoutParams(dp(42), dp(38)));
+        Button close = button("×");
+        close.setTextColor(Color.WHITE);
+        titleBar.addView(close, new LinearLayout.LayoutParams(dp(42), dp(38)));
+        shell.addView(titleBar, new LinearLayout.LayoutParams(-1, dp(42)));
+
+        FrameLayout body = new FrameLayout(this);
+        body.setBackgroundColor(Color.rgb(239, 244, 248));
+        body.addView(content, new FrameLayout.LayoutParams(-1, -1));
+        shell.addView(body, new LinearLayout.LayoutParams(-1, 0, 1));
+
+        TextView resize = text("◢", 16, Color.WHITE);
+        resize.setGravity(Gravity.CENTER);
+        resize.setBackgroundColor(Color.rgb(16, 35, 55));
+        shell.addView(resize, new LinearLayout.LayoutParams(-1, dp(20)));
+
+        FrameLayout.LayoutParams params = new FrameLayout.LayoutParams(
+            Math.min(dp(preferredWidth), Math.max(dp(260), getResources().getDisplayMetrics().widthPixels - dp(28))),
+            Math.min(dp(preferredHeight), Math.max(dp(260), getResources().getDisplayMetrics().heightPixels - dp(180))),
+            Gravity.TOP | Gravity.LEFT);
+        params.leftMargin = dp(22 + (windowCount % 4) * 18);
+        params.topMargin = dp(18 + (windowCount % 4) * 18);
+        windowCount++;
+        desktop.addView(shell, params);
+        openWindows.add(shell);
+        shell.bringToFront();
+
+        minimize.setOnClickListener(v -> shell.setVisibility(View.GONE));
+        close.setOnClickListener(v -> { desktop.removeView(shell); openWindows.remove(shell); });
+        shell.setOnClickListener(v -> shell.bringToFront());
+
+        titleBar.setOnTouchListener(new View.OnTouchListener() {
+            float downX, downY;
+            int startLeft, startTop;
+            boolean moved;
+            @Override public boolean onTouch(View v, MotionEvent e) {
+                FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams)shell.getLayoutParams();
+                if (e.getAction() == MotionEvent.ACTION_DOWN) {
+                    downX = e.getRawX(); downY = e.getRawY();
+                    startLeft = lp.leftMargin; startTop = lp.topMargin; moved = false;
+                    shell.bringToFront(); return true;
+                }
+                if (e.getAction() == MotionEvent.ACTION_MOVE) {
+                    int dx = (int)(e.getRawX() - downX), dy = (int)(e.getRawY() - downY);
+                    if (Math.abs(dx) + Math.abs(dy) > dp(3)) moved = true;
+                    lp.leftMargin = Math.max(0, Math.min(desktop.getWidth() - shell.getWidth(), startLeft + dx));
+                    lp.topMargin = Math.max(0, Math.min(desktop.getHeight() - dp(80), startTop + dy));
+                    shell.setLayoutParams(lp); return true;
+                }
+                return e.getAction() == MotionEvent.ACTION_UP || e.getAction() == MotionEvent.ACTION_CANCEL;
+            }
+        });
+
+        resize.setOnTouchListener(new View.OnTouchListener() {
+            float downX, downY;
+            int startW, startH;
+            @Override public boolean onTouch(View v, MotionEvent e) {
+                FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams)shell.getLayoutParams();
+                if (e.getAction() == MotionEvent.ACTION_DOWN) {
+                    downX = e.getRawX(); downY = e.getRawY();
+                    startW = shell.getWidth(); startH = shell.getHeight(); shell.bringToFront(); return true;
+                }
+                if (e.getAction() == MotionEvent.ACTION_MOVE) {
+                    lp.width = Math.max(dp(240), startW + (int)(e.getRawX() - downX));
+                    lp.height = Math.max(dp(190), startH + (int)(e.getRawY() - downY));
+                    lp.width = Math.min(lp.width, desktop.getWidth() - lp.leftMargin);
+                    lp.height = Math.min(lp.height, desktop.getHeight() - lp.topMargin);
+                    shell.setLayoutParams(lp); return true;
+                }
+                return true;
+            }
+        });
+    }
+
+    private LinearLayout appContent() {
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(dp(12), dp(10), dp(12), dp(10));
+        return box;
+    }
+
+    private void openFiles() {
+        LinearLayout box = appContent();
+        TextView path = text("Storage: " + osHome.getAbsolutePath(), 11, Color.DKGRAY);
+        box.addView(path);
+        LinearLayout actions = new LinearLayout(this);
+        Button importFile = button("Import file");
+        Button newFolder = button("New folder");
+        actions.addView(importFile, new LinearLayout.LayoutParams(0, dp(44), 1));
+        actions.addView(newFolder, new LinearLayout.LayoutParams(0, dp(44), 1));
+        box.addView(actions);
+        LinearLayout listing = new LinearLayout(this);
+        listing.setOrientation(LinearLayout.VERTICAL);
+        ScrollView scroll = new ScrollView(this); scroll.addView(listing);
+        box.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
+        Runnable refresh = () -> {
+            listing.removeAllViews();
+            File[] files = osHome.listFiles();
+            if (files == null || files.length == 0) listing.addView(text("This folder is empty.", 13, Color.DKGRAY));
+            else {
+                java.util.Arrays.sort(files, (a,b) -> a.getName().compareToIgnoreCase(b.getName()));
+                for (File f : files) {
+                    Button row = button((f.isDirectory() ? "▣  " : "▤  ") + f.getName());
+                    row.setGravity(Gravity.LEFT | Gravity.CENTER_VERTICAL);
+                    listing.addView(row, new LinearLayout.LayoutParams(-1, dp(46)));
+                    row.setOnClickListener(v -> {
+                        if (f.isDirectory()) openFolder(f);
+                        else if (f.getName().toLowerCase(Locale.ROOT).endsWith(".simple")) openSimpleApp(f);
+                        else if (f.getName().toLowerCase(Locale.ROOT).endsWith(".txt")) openNotes(f);
+                        else Toast.makeText(this, "File: " + f.getName(), Toast.LENGTH_SHORT).show();
+                    });
+                }
+            }
+        };
+        refresh.run();
+        importFile.setOnClickListener(v -> {
+            Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+            i.setType("*/*"); i.addCategory(Intent.CATEGORY_OPENABLE);
+            startActivityForResult(i, PICK_ANY_FILE);
+        });
+        newFolder.setOnClickListener(v -> prompt("Create folder", "Folder name", name -> {
+            if (!name.trim().isEmpty()) { new File(osHome, safeName(name)).mkdirs(); refresh.run(); }
+        }));
+        addWindow("Files", box, 470, 510);
+    }
+
+    private void openFolder(File folder) {
+        File[] children = folder.listFiles();
+        StringBuilder listing = new StringBuilder(folder.getName()).append("\n\n");
+        if (children != null) for (File child : children) listing.append(child.isDirectory() ? "[Folder] " : "").append(child.getName()).append("\n");
+        showTextWindow("Folder · " + folder.getName(), listing.toString());
+    }
+
+    private void openNotes(File file) {
+        LinearLayout box = appContent();
+        EditText editor = new EditText(this);
+        editor.setGravity(Gravity.TOP | Gravity.LEFT);
+        editor.setTextColor(Color.BLACK);
+        editor.setHint("Write something...");
+        editor.setMinLines(8);
+        if (file != null && file.isFile()) {
+            try { editor.setText(readFile(file)); } catch (Exception e) { editor.setText(""); }
+        }
+        box.addView(editor, new LinearLayout.LayoutParams(-1, 0, 1));
+        Button save = button("Save note");
+        box.addView(save);
+        save.setOnClickListener(v -> {
+            try {
+                File target = file;
+                if (target == null) target = new File(osHome, "Note-" + System.currentTimeMillis() + ".txt");
+                writeFile(target, editor.getText().toString());
+                Toast.makeText(this, "Saved " + target.getName(), Toast.LENGTH_SHORT).show();
+            } catch (Exception e) { Toast.makeText(this, "Save failed: " + e.getMessage(), Toast.LENGTH_LONG).show(); }
+        });
+        addWindow(file == null ? "Notes" : file.getName(), box, 460, 430);
+    }
+
+    private void openBrowser(String address) {
+        LinearLayout box = appContent();
+        EditText url = new EditText(this);
+        url.setSingleLine(true); url.setText(address); url.setHint("https://example.com");
+        box.addView(url);
+        WebView web = new WebView(this);
+        WebSettings settings = web.getSettings();
+        settings.setJavaScriptEnabled(true); settings.setDomStorageEnabled(true);
+        web.setBackgroundColor(Color.WHITE);
+        box.addView(web, new LinearLayout.LayoutParams(-1, 0, 1));
+        Button go = button("Go");
+        box.addView(go);
+        Runnable load = () -> {
+            String target = url.getText().toString().trim();
+            if (!target.matches("(?i)^https?://.*")) target = "https://" + target;
+            web.loadUrl(target);
+        };
+        go.setOnClickListener(v -> load.run());
+        url.setOnEditorActionListener((v, action, event) -> { load.run(); return true; });
+        web.loadUrl(address);
+        addWindow("Browser", box, 600, 560);
+    }
+
+    private void openTerminal() {
+        LinearLayout box = appContent();
+        TextView output = text("Simple OS terminal · type help\n", 12, Color.rgb(15, 30, 42));
+        output.setTypeface(Typeface.MONOSPACE);
+        ScrollView scroll = new ScrollView(this); scroll.addView(output);
+        box.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
+        EditText input = new EditText(this);
+        input.setSingleLine(true); input.setHint("Enter a command...");
+        box.addView(input);
+        Button run = button("Run");
+        box.addView(run);
+        Runnable execute = () -> {
+            String command = input.getText().toString().trim(); input.setText("");
+            if (command.isEmpty()) return;
+            output.append("> " + command + "\n");
+            String lower = command.toLowerCase(Locale.ROOT);
+            if (lower.equals("help")) output.append("help · time · pwd · ls · mkdir NAME · echo TEXT · clear · exit\n");
+            else if (lower.equals("time")) output.append(DateFormat.getDateTimeInstance().format(new Date()) + "\n");
+            else if (lower.equals("pwd")) output.append(osHome.getAbsolutePath() + "\n");
+            else if (lower.equals("ls") || lower.equals("dir")) {
+                File[] files = osHome.listFiles();
+                if (files != null) for (File f : files) output.append((f.isDirectory() ? "[DIR] " : "") + f.getName() + "\n");
+            } else if (lower.startsWith("mkdir ")) {
+                File folder = new File(osHome, safeName(command.substring(6)));
+                output.append(folder.mkdirs() ? "Folder created.\n" : "Could not create folder.\n");
+            } else if (lower.startsWith("echo ")) output.append(command.substring(5) + "\n");
+            else if (lower.equals("clear")) output.setText("");
+            else if (lower.equals("exit")) output.append("Close this window with ×.\n");
+            else output.append("Unknown command. Type help.\n");
+        };
+        run.setOnClickListener(v -> execute.run());
+        input.setOnEditorActionListener((v, action, event) -> { execute.run(); return true; });
+        addWindow("Terminal", box, 490, 420);
+    }
+
+    private void openSettings() {
+        LinearLayout box = appContent();
+        TextView info = text("Simple OS\n\nRuns inside Simple Android.\n\nFiles are stored in:\n" + osHome.getAbsolutePath() +
+            "\n\nWindow controls: drag the title bar, use — to minimize, × to close, and drag the bottom edge to resize.\n\nApp format: .simple (JSON package with an HTML or text entry point).\n\nAndroid controls app installation and will always ask before installing an APK.", 13, Color.DKGRAY);
+        box.addView(info);
+        Button open = button("Import a .simple app");
+        box.addView(open);
+        open.setOnClickListener(v -> pickSimpleApp());
+        addWindow("Settings", box, 440, 390);
+    }
+
+    private void pickSimpleApp() {
+        Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+        i.setType("*/*"); i.addCategory(Intent.CATEGORY_OPENABLE);
+        startActivityForResult(i, PICK_SIMPLE_APP);
+    }
+
+    private void openSimpleApp(File file) {
+        try {
+            JSONObject app = new JSONObject(readFile(file));
+            launchSimplePackage(app, file.getName());
+        } catch (Exception e) {
+            Toast.makeText(this, "This .simple file is not a valid app package.", Toast.LENGTH_LONG).show();
+        }
+    }
+
+    private void launchSimplePackage(JSONObject app, String fallbackName) throws Exception {
+        String format = app.optString("format", "SIMPLE_APP");
+        if (!"SIMPLE_APP".equalsIgnoreCase(format) && !"simple".equalsIgnoreCase(format)) {
+            throw new Exception("Unsupported .simple package format.");
+        }
+        String title = app.optString("name", app.optString("title", fallbackName));
+        String type = app.optString("type", "html");
+        String entry = app.optString("entry", app.optString("html", app.optString("content", "")));
+        if (entry.trim().isEmpty()) throw new Exception("The app package has no entry content.");
+        if ("text".equalsIgnoreCase(type)) {
+            showTextWindow(title, entry);
+        } else {
+            WebView web = new WebView(this);
+            WebSettings settings = web.getSettings();
+            settings.setJavaScriptEnabled(true); settings.setDomStorageEnabled(true);
+            web.loadDataWithBaseURL("https://simple.local/", entry, "text/html", "UTF-8", null);
+            addWindow(title, web, 620, 560);
+        }
+    }
+
+    private void showTextWindow(String title, String value) {
+        ScrollView scroll = new ScrollView(this);
+        TextView content = text(value, 13, Color.DKGRAY);
+        content.setPadding(dp(14), dp(14), dp(14), dp(14));
+        scroll.addView(content);
+        addWindow(title, scroll, 440, 390);
+    }
+
+    private void prompt(String title, String hint, java.util.function.Consumer<String> done) {
+        EditText input = new EditText(this); input.setHint(hint);
+        new AlertDialog.Builder(this).setTitle(title).setView(input)
+            .setPositiveButton("Create", (d,w) -> done.accept(input.getText().toString()))
+            .setNegativeButton("Cancel", null).show();
+    }
+
+    private String safeName(String value) {
+        String cleaned = value.trim().replaceAll("[\\\\/:*?\"<>|]", "_");
+        return cleaned.isEmpty() ? "New Folder" : cleaned;
+    }
+
+    private String readFile(File file) throws Exception {
+        ByteArrayOutputStreamCompat out = new ByteArrayOutputStreamCompat();
+        try (InputStream in = new FileInputStream(file)) {
+            byte[] buffer = new byte[8192]; int n;
+            while ((n = in.read(buffer)) > 0) out.write(buffer, 0, n);
+        }
+        return out.toStringUtf8();
+    }
+
+    private void writeFile(File file, String value) throws Exception {
+        File parent = file.getParentFile();
+        if (parent != null && !parent.exists()) parent.mkdirs();
+        try (FileOutputStream out = new FileOutputStream(file)) {
+            out.write(value.getBytes(StandardCharsets.UTF_8));
+        }
+    }
+
+    @Override protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (resultCode != RESULT_OK || data == null || data.getData() == null) return;
+        Uri uri = data.getData();
+        try {
+            if (requestCode == PICK_SIMPLE_APP) {
+                String packageText = readUri(uri);
+                JSONObject app = new JSONObject(packageText);
+                launchSimplePackage(app, uri.getLastPathSegment() == null ? "Imported app" : uri.getLastPathSegment());
+            } else if (requestCode == PICK_ANY_FILE) {
+                String name = uri.getLastPathSegment() == null ? "Imported file" : uri.getLastPathSegment();
+                String clean = safeName(name);
+                File target = new File(osHome, clean);
+                writeFile(target, readUri(uri));
+                Toast.makeText(this, "Imported " + clean, Toast.LENGTH_SHORT).show();
+            }
+        } catch (Exception e) {
+            Toast.makeText(this, "Could not open file: " + e.getMessage(), Toast.LENGTH_LONG).show();
+        }
+    }
+
+    private String readUri(Uri uri) throws Exception {
+        StringBuilder result = new StringBuilder();
+        try (BufferedReader reader = new BufferedReader(new InputStreamReader(getContentResolver().openInputStream(uri), StandardCharsets.UTF_8))) {
+            String line;
+            while ((line = reader.readLine()) != null) result.append(line).append('\n');
+        }
+        return result.toString();
+    }
+
+    private static class ByteArrayOutputStreamCompat extends java.io.ByteArrayOutputStream {
+        String toStringUtf8() throws Exception { return new String(toByteArray(), "UTF-8"); }
+    }
+}
