@@ -1,6 +1,10 @@
 name: Build Simple OS ZIP
 
 on:
+  pull_request:
+    paths:
+      - "app/android/simpleos-package/**"
+      - ".github/workflows/simpleos-zip.yml"
   push:
     branches: [main]
     paths:
