@@ -58,7 +58,12 @@ function openSmail(){
  load();makeWindow("Smail","✉",p,540,460);
 }
 function openBrowser(){
- const p=page(),bar=document.createElement("form"),address=document.createElement("input"),frame=document.createElement("iframe");bar.className="app-toolbar";address.value="https://www.google.com";address.placeholder="Enter a website address";address.style.flex="1";const go=btn("Go",navigate,true);bar.append(address,go);bar.addEventListener("submit",e=>{e.preventDefault();navigate()});frame.className="browser-frame";frame.setAttribute("sandbox","allow-forms allow-scripts allow-same-origin allow-popups");function navigate(){let u=address.value.trim();if(!/^https?:\/\//i.test(u))u="https://"+u;try{const parsed=new URL(u);if(!["http:","https:"].includes(parsed.protocol))throw Error();frame.src=parsed.href}catch{alert("Enter a valid website address.")}}p.append(bar,frame);makeWindow("Browser","◎",p,650,520);
+ const p=page(),bar=document.createElement("form"),address=document.createElement("input"),hint=document.createElement("section");
+ bar.className="app-toolbar";address.value="https://www.google.com";address.placeholder="Enter a website address";address.style.flex="1";
+ bar.append(address,btn("Open",()=>navigate(),true));bar.addEventListener("submit",e=>{e.preventDefault();navigate()});
+ hint.className="settings-card";hint.innerHTML="<strong>Simple Browser</strong><p>Websites open in your Android browser. This keeps webpages separate from the desktop's Android permissions and private files.</p>";
+ function navigate(){let u=address.value.trim();if(!u.startsWith("http://")&&!u.startsWith("https://"))u="https://"+u;try{const parsed=new URL(u);if(parsed.protocol!=="https:"&&parsed.protocol!=="http:")throw Error();if(!call("openExternalUrl",parsed.href))alert("Could not open that website.")}catch{alert("Enter a valid website address.")}}
+ p.append(bar,hint);makeWindow("Browser","◎",p,540,300);
 }
 function openTerminal(){
  const p=page(),out=document.createElement("div"),form=document.createElement("form"),input=document.createElement("input");out.className="terminal-output";out.textContent="Simple OS Terminal\nType help to see available commands.\n";form.className="terminal-form";input.placeholder="Enter a command…";form.append(input,btn("Run",execute,true));form.addEventListener("submit",e=>{e.preventDefault();execute()});
