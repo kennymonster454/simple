@@ -706,17 +706,28 @@ reset();requestAnimationFrame(frame);
                         throw "The temporary update file failed its syntax check."
                     }
 
-                    # Delete the old profile, then move the verified new profile into its place.
-                    Remove-Item -LiteralPath $profilePath -Force -ErrorAction Stop
-                    Move-Item -LiteralPath $tempPath -Destination $profilePath -ErrorAction Stop
+                    # Back up the current profile before installing the verified update.
+                    $stamp = Get-Date -Format "yyyyMMdd-HHmmss"
+                    $updateBackup = "$profilePath.backup-$stamp"
+                    Copy-Item -LiteralPath $profilePath -Destination $updateBackup -Force -ErrorAction Stop
 
-                    # Confirm the installed file matches the downloaded file.
-                    $finalCode = [System.IO.File]::ReadAllText($profilePath)
-                    if ($finalCode.Replace("`r`n", "`n").TrimEnd() -cne $downloadCompare) {
-                        throw "The installed profile did not match the verified download."
+                    try {
+                        # Replace in place; never delete the only working profile first.
+                        [System.IO.File]::Copy($tempPath, $profilePath, $true)
+
+                        # Confirm the installed file matches the verified download.
+                        $finalCode = [System.IO.File]::ReadAllText($profilePath)
+                        if ($finalCode.Replace("`r`n", "`n").TrimEnd() -cne $downloadCompare) {
+                            throw "The installed profile did not match the verified download."
+                        }
+                    }
+                    catch {
+                        [System.IO.File]::Copy($updateBackup, $profilePath, $true)
+                        throw
                     }
 
                     Write-Host "Simple updated from $installedVersion to $onlineVersion!"
+                    Write-Host "Backup: $updateBackup"
                     $updateSucceeded = $true
                 }
 
@@ -882,7 +893,7 @@ p{margin:7px 0;color:#d5eadd}
     }
 }
 ) {
-        $versionMatch = [regex]::Match([IO.File]::ReadAllText($PSCommandPath), '(?m)^#\s*VERSION\s+(.+?)\s*
+        $versionMatch = [regex]::Match([IO.File]::ReadAllText($profilePath), '(?m)^#\s*VERSION\s+(.+?)\s*
         Write-Host ""
         Write-Host "╔══════════════════════════════════════════════════════════════════════╗" -ForegroundColor Cyan
         Write-Host "║                         SIMPLE COMMANDS 3.6.1                        ║" -ForegroundColor Cyan
