@@ -1,0 +1,58 @@
+name: Build Simple Windows EXE
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "app/windows/SimpleApp/**"
+      - "Microsoft.PowerShell_profile.ps1"
+      - ".github/workflows/simple-windows.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up MSBuild
+        uses: microsoft/setup-msbuild@v2
+
+      - name: Build Windows application
+        shell: pwsh
+        run: |
+          msbuild app/windows/SimpleApp/SimpleApp.csproj /restore /p:Configuration=Release /p:Platform="Any CPU" /verbosity:minimal
+          if ($LASTEXITCODE -ne 0) { throw "Simple Windows build failed." }
+
+      - name: Verify EXE and bundled runtime files
+        shell: pwsh
+        run: |
+          $out = "app/windows/SimpleApp/bin/Release"
+          $required = @(
+            "$out/Simple.exe",
+            "$out/Run-Simple.ps1",
+            "$out/Microsoft.PowerShell_profile.ps1"
+          )
+          foreach ($file in $required) {
+            if (!(Test-Path $file)) { throw "Build output missing: $file" }
+          }
+          Get-Item $required | Select-Object Name,Length
+
+      - name: Package Windows build
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path release-output | Out-Null
+          Compress-Archive -Path "app/windows/SimpleApp/bin/Release/*" -DestinationPath "release-output/Simple-Windows.zip" -Force
+          Get-Item "release-output/Simple-Windows.zip" | Select-Object Name,Length
+
+      - name: Upload EXE package
+        uses: actions/upload-artifact@v4
+        with:
+          name: Simple-Windows-EXE
+          path: release-output/Simple-Windows.zip
+          if-no-files-found: error
+          retention-days: 30
