@@ -15,10 +15,10 @@ function Start-SimpleBrowserWindow {
     $back=New-Object System.Windows.Forms.Button; $back.Text="<"; $back.Location=New-Object System.Drawing.Point(5,7); $back.Size=New-Object System.Drawing.Size(38,30)
     $forward=New-Object System.Windows.Forms.Button; $forward.Text=">"; $forward.Location=New-Object System.Drawing.Point(45,7); $forward.Size=New-Object System.Drawing.Size(38,30)
     $reload=New-Object System.Windows.Forms.Button; $reload.Text="Reload"; $reload.Location=New-Object System.Drawing.Point(85,7); $reload.Size=New-Object System.Drawing.Size(65,30)
-    $home=New-Object System.Windows.Forms.Button; $home.Text="Home"; $home.Location=New-Object System.Drawing.Point(152,7); $home.Size=New-Object System.Drawing.Size(58,30)
+    $homeButton=New-Object System.Windows.Forms.Button; $homeButton.Text="Home"; $homeButton.Location=New-Object System.Drawing.Point(152,7); $homeButton.Size=New-Object System.Drawing.Size(58,30)
     $address=New-Object System.Windows.Forms.TextBox; $address.Location=New-Object System.Drawing.Point(214,9); $address.Size=New-Object System.Drawing.Size(850,25); $address.Anchor="Top,Left,Right"
     $go=New-Object System.Windows.Forms.Button; $go.Text="Go"; $go.Size=New-Object System.Drawing.Size(48,30); $go.Anchor="Top,Right"
-    $bar.Controls.AddRange(@($back,$forward,$reload,$home,$address,$go)); $form.Controls.Add($bar)
+    $bar.Controls.AddRange(@($back,$forward,$reload,$homeButton,$address,$go)); $form.Controls.Add($bar)
     $view=New-Object System.Windows.Forms.WebBrowser; $view.Dock="Fill"; $view.ScriptErrorsSuppressed=$true; $form.Controls.Add($view)
     $bar.Add_Resize({$address.Width=[Math]::Max(160,$bar.ClientSize.Width-278);$go.Left=$bar.ClientSize.Width-53}.GetNewClosure())
     $navigate={
@@ -36,7 +36,7 @@ function Start-SimpleBrowserWindow {
     $back.Add_Click({if ($view.CanGoBack) {$view.GoBack()}}.GetNewClosure())
     $forward.Add_Click({if ($view.CanGoForward) {$view.GoForward()}}.GetNewClosure())
     $reload.Add_Click({$view.Refresh()}.GetNewClosure())
-    $home.Add_Click({$view.Navigate("https://www.google.com/")}.GetNewClosure())
+    $homeButton.Add_Click({$view.Navigate("https://www.google.com/")}.GetNewClosure())
     $view.Add_Navigated({if ($view.Url) {$address.Text=$view.Url.AbsoluteUri}}.GetNewClosure())
     $view.Add_DocumentCompleted({
         if ($view.Url) {$address.Text=$view.Url.AbsoluteUri}
