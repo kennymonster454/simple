@@ -1,6 +1,81 @@
 # SIMPLE LANGUAGE
 # SIMPLE COMMAND SYSTEM - CREATED BY KENNY
-# VERSION 3.7.3
+# VERSION 3.7.4
+# Windows equivalents of Android Simple's built-in UI features.
+function Start-SimpleBrowserWindow {
+    param([string]$StartUrl,[string]$SessionPath)
+    Add-Type -AssemblyName System.Windows.Forms -ErrorAction Stop
+    Add-Type -AssemblyName System.Drawing -ErrorAction Stop
+    [System.Windows.Forms.Application]::EnableVisualStyles()
+    $saved=$null
+    if (Test-Path -LiteralPath $SessionPath) { try { $saved=Get-Content -LiteralPath $SessionPath -Raw | ConvertFrom-Json } catch {} }
+    $form=New-Object System.Windows.Forms.Form
+    $form.Text="SIMPLE Browser"; $form.StartPosition="CenterScreen"; $form.Size=New-Object System.Drawing.Size(1160,800); $form.MinimumSize=New-Object System.Drawing.Size(620,400)
+    $bar=New-Object System.Windows.Forms.Panel; $bar.Dock="Top"; $bar.Height=44
+    $back=New-Object System.Windows.Forms.Button; $back.Text="<"; $back.Location=New-Object System.Drawing.Point(5,7); $back.Size=New-Object System.Drawing.Size(38,30)
+    $forward=New-Object System.Windows.Forms.Button; $forward.Text=">"; $forward.Location=New-Object System.Drawing.Point(45,7); $forward.Size=New-Object System.Drawing.Size(38,30)
+    $reload=New-Object System.Windows.Forms.Button; $reload.Text="Reload"; $reload.Location=New-Object System.Drawing.Point(85,7); $reload.Size=New-Object System.Drawing.Size(65,30)
+    $home=New-Object System.Windows.Forms.Button; $home.Text="Home"; $home.Location=New-Object System.Drawing.Point(152,7); $home.Size=New-Object System.Drawing.Size(58,30)
+    $address=New-Object System.Windows.Forms.TextBox; $address.Location=New-Object System.Drawing.Point(214,9); $address.Size=New-Object System.Drawing.Size(850,25); $address.Anchor="Top,Left,Right"
+    $go=New-Object System.Windows.Forms.Button; $go.Text="Go"; $go.Size=New-Object System.Drawing.Size(48,30); $go.Anchor="Top,Right"
+    $bar.Controls.AddRange(@($back,$forward,$reload,$home,$address,$go)); $form.Controls.Add($bar)
+    $view=New-Object System.Windows.Forms.WebBrowser; $view.Dock="Fill"; $view.ScriptErrorsSuppressed=$true; $form.Controls.Add($view)
+    $bar.Add_Resize({$address.Width=[Math]::Max(160,$bar.ClientSize.Width-278);$go.Left=$bar.ClientSize.Width-53}.GetNewClosure())
+    $navigate={
+        $target=$address.Text.Trim()
+        if (!$target) {return}
+        if (Test-Path -LiteralPath $target -PathType Leaf) {$target=([Uri](Resolve-Path -LiteralPath $target).Path).AbsoluteUri}
+        elseif ($target -notmatch '^(?i)(https?://|file://)') {
+            if ($target -match '^[\w-]+\.[\w.-]+(?:/.*)?$') {$target="https://"+$target}
+            else {$target="https://www.google.com/search?q="+[Uri]::EscapeDataString($target)}
+        }
+        $view.Navigate($target)
+    }.GetNewClosure()
+    $go.Add_Click($navigate)
+    $address.Add_KeyDown({if ($_.KeyCode -eq [System.Windows.Forms.Keys]::Enter) {& $navigate; $_.SuppressKeyPress=$true}}.GetNewClosure())
+    $back.Add_Click({if ($view.CanGoBack) {$view.GoBack()}}.GetNewClosure())
+    $forward.Add_Click({if ($view.CanGoForward) {$view.GoForward()}}.GetNewClosure())
+    $reload.Add_Click({$view.Refresh()}.GetNewClosure())
+    $home.Add_Click({$view.Navigate("https://www.google.com/")}.GetNewClosure())
+    $view.Add_Navigated({if ($view.Url) {$address.Text=$view.Url.AbsoluteUri}}.GetNewClosure())
+    $view.Add_DocumentCompleted({
+        if ($view.Url) {$address.Text=$view.Url.AbsoluteUri}
+        if ($saved -and $saved.restore -and $saved.lastUrl -eq $view.Url.AbsoluteUri -and $view.Document) {
+            try {$view.Document.Window.ScrollTo([int]$saved.scrollX,[int]$saved.scrollY)} catch {}
+        }
+    }.GetNewClosure())
+    $save={
+        try {
+            $x=0;$y=0
+            if ($view.Document -and $view.Document.Body) {$x=[int]$view.Document.Body.ScrollLeft;$y=[int]$view.Document.Body.ScrollTop}
+            $restore=$true
+            if ($saved -and $saved.PSObject.Properties.Name -contains "restore") {$restore=[bool]$saved.restore}
+            $url=if ($view.Url) {$view.Url.AbsoluteUri} else {$StartUrl}
+            [ordered]@{restore=$restore;lastUrl=$url;scrollX=$x;scrollY=$y;updated=(Get-Date).ToString("o")} | ConvertTo-Json | Set-Content -LiteralPath $SessionPath -Encoding UTF8
+        } catch {}
+    }.GetNewClosure()
+    $timer=New-Object System.Windows.Forms.Timer;$timer.Interval=1200;$timer.Add_Tick($save);$timer.Start()
+    $form.Add_FormClosing({& $save;$timer.Stop();$timer.Dispose()}.GetNewClosure())
+    $form.Add_Shown({$address.Text=$StartUrl;$view.Navigate($StartUrl)}.GetNewClosure())
+    [void]$form.ShowDialog();$form.Dispose();$view.Dispose()
+}
+function Show-SimpleDesktop {
+    Add-Type -AssemblyName System.Windows.Forms -ErrorAction Stop
+    Add-Type -AssemblyName System.Drawing -ErrorAction Stop
+    [System.Windows.Forms.Application]::EnableVisualStyles()
+    $form=New-Object System.Windows.Forms.Form;$form.Text="SIMPLE OS - Windows Edition";$form.StartPosition="CenterScreen";$form.Size=New-Object System.Drawing.Size(720,470);$form.BackColor=[System.Drawing.Color]::FromArgb(12,28,20)
+    $title=New-Object System.Windows.Forms.Label;$title.Text="SIMPLE OS";$title.Font=New-Object System.Drawing.Font("Segoe UI",26,[System.Drawing.FontStyle]::Bold);$title.ForeColor=[System.Drawing.Color]::LightGreen;$title.Location=New-Object System.Drawing.Point(25,20);$title.Size=New-Object System.Drawing.Size(600,50);$form.Controls.Add($title)
+    $items=@(@("Simple Browser","browser"),@("File Explorer","files"),@("Notepad","notepad"),@("Calculator","calculator"),@("System Info","info"),@("Commands","help"))
+    $y=95
+    foreach ($item in $items) {
+        $b=New-Object System.Windows.Forms.Button;$b.Text=$item[0];$b.Location=New-Object System.Drawing.Point(30,$y);$b.Size=New-Object System.Drawing.Size(190,40);$b.BackColor=[System.Drawing.Color]::FromArgb(27,68,45);$b.ForeColor=[System.Drawing.Color]::White
+        $action=$item[1]
+        $b.Add_Click({switch($action) {"browser" {simple open browser} "files" {Start-Process explorer.exe} "notepad" {simple open notepad} "calculator" {simple open calculator} "info" {simple show my computer info} "help" {simple help}}}.GetNewClosure())
+        $form.Controls.Add($b);$y+=48
+    }
+    [void]$form.ShowDialog();$form.Dispose()
+}
+
 function simple {
     param(
         [Parameter(ValueFromRemainingArguments=$true)]
@@ -191,21 +266,76 @@ reset();requestAnimationFrame(frame);
         return
     }
     if ($english -match '^(?i)open browser(?:\s+(.+))?$') {
-        $browserTarget = $matches[1]
-        if ([string]::IsNullOrWhiteSpace($browserTarget)) { if (Test-Path -LiteralPath $browserSessionPath) { try { $saved = Get-Content -LiteralPath $browserSessionPath -Raw | ConvertFrom-Json; if ($saved.restore) { $browserTarget = [string]$saved.lastUrl } } catch {} } }
-        if ([string]::IsNullOrWhiteSpace($browserTarget)) { $browserTarget = "https://www.google.com/" }
-        $browserTarget = $browserTarget.Trim().Trim('"')
-        if (Test-Path -LiteralPath $browserTarget -PathType Leaf) { $browserTarget = ([Uri](Resolve-Path -LiteralPath $browserTarget).Path).AbsoluteUri }
-        elseif ($browserTarget -notmatch '^(?i)https?://') { $browserTarget = "https://www.google.com/search?q=" + [Uri]::EscapeDataString($browserTarget) }
-        $uri = $null
-        if (![Uri]::TryCreate($browserTarget, [UriKind]::Absolute, [ref]$uri) -or $uri.Scheme -notin @("http","https","file")) { Write-Host "Please provide a valid web address or local HTML file."; return }
-        try {
-            if (!(Test-Path -LiteralPath $simpleDataFolder)) { New-Item -ItemType Directory -Path $simpleDataFolder -Force | Out-Null }
-            $restore = $false
-            if (Test-Path -LiteralPath $browserSessionPath) { try { $restore = [bool](Get-Content -LiteralPath $browserSessionPath -Raw | ConvertFrom-Json).restore } catch {} }
-            [ordered]@{ restore = $restore; lastUrl = $uri.AbsoluteUri; updated = (Get-Date).ToString("o") } | ConvertTo-Json | Set-Content -LiteralPath $browserSessionPath -Encoding UTF8
-            Start-Process $uri.AbsoluteUri
-        } catch { Write-Host "Could not open browser: $($_.Exception.Message)" -ForegroundColor Red }
+        $target=$matches[1]
+        if ([string]::IsNullOrWhiteSpace($target)) {
+            if (Test-Path -LiteralPath $browserSessionPath) {try {$saved=Get-Content -LiteralPath $browserSessionPath -Raw | ConvertFrom-Json;if($saved.restore){$target=[string]$saved.lastUrl}} catch {}}
+        }
+        if ([string]::IsNullOrWhiteSpace($target)) {$target="https://www.google.com/"}
+        $target=$target.Trim().Trim('"')
+        if (Test-Path -LiteralPath $target -PathType Leaf) {$target=([Uri](Resolve-Path -LiteralPath $target).Path).AbsoluteUri}
+        elseif ($target -notmatch '^(?i)(https?://|file://)') {
+            if ($target -match '^[\w-]+\.[\w.-]+(?:/.*)?$') {$target="https://"+$target}
+            else {$target="https://www.google.com/search?q="+[Uri]::EscapeDataString($target)}
+        }
+        $uri=$null
+        if (![Uri]::TryCreate($target,[UriKind]::Absolute,[ref]$uri) -or $uri.Scheme -notin @("http","https","file")) {Write-Host "Invalid browser address or local HTML path.";return}
+        if (!(Test-Path -LiteralPath $simpleDataFolder)) {New-Item -ItemType Directory -Path $simpleDataFolder -Force | Out-Null}
+        $restore=$false
+        if (Test-Path -LiteralPath $browserSessionPath) {try {$restore=[bool](Get-Content -LiteralPath $browserSessionPath -Raw | ConvertFrom-Json).restore} catch {}}
+        [ordered]@{restore=$restore;lastUrl=$uri.AbsoluteUri;scrollX=0;scrollY=0;updated=(Get-Date).ToString("o")} | ConvertTo-Json | Set-Content -LiteralPath $browserSessionPath -Encoding UTF8
+        try {Start-SimpleBrowserWindow -StartUrl $uri.AbsoluteUri -SessionPath $browserSessionPath} catch {Write-Host "Could not open SIMPLE Browser: $($_.Exception.Message)" -ForegroundColor Red}
+        return
+    }
+    if ($english -match '^(?i)(simple )?(os|os start)$') {
+        try {Show-SimpleDesktop} catch {Write-Host "Could not open SIMPLE OS: $($_.Exception.Message)" -ForegroundColor Red}
+        return
+    }
+    if ($english -match '^(?i)mcp (start|stop|status|tools)$') {
+        $action=$matches[1].ToLowerInvariant()
+        if ($action -eq "start") {
+            if ($global:SimpleMcpJob -and $global:SimpleMcpJob.State -eq "Running") {Write-Host "SIMPLE MCP already running at http://127.0.0.1:8765/";return}
+            $global:SimpleMcpJob=Start-Job -ArgumentList 8765 -ScriptBlock {
+                param($Port)
+                $listener=New-Object System.Net.HttpListener;$listener.Prefixes.Add("http://127.0.0.1:$Port/")
+                try {
+                    $listener.Start()
+                    while ($listener.IsListening) {
+                        $ctx=$listener.GetContext()
+                        try {
+                            $reader=New-Object System.IO.StreamReader($ctx.Request.InputStream,$ctx.Request.ContentEncoding);$raw=$reader.ReadToEnd();$reader.Dispose()
+                            $rpc=$null;if($raw){$rpc=$raw|ConvertFrom-Json};$result=$null
+                            if($rpc.method -eq "initialize") {$result=@{protocolVersion="2024-11-05";capabilities=@{tools=@{}};serverInfo=@{name="SIMPLE Windows";version="3.7.4"}}}
+                            elseif($rpc.method -eq "ping") {$result=@{}}
+                            elseif($rpc.method -eq "tools/list") {$result=@{tools=@(
+                                @{name="simple_time";description="Get local time";inputSchema=@{type="object";properties=@{}}},
+                                @{name="simple_files";description="List files in current directory";inputSchema=@{type="object";properties=@{}}},
+                                @{name="simple_drives";description="List Windows drives";inputSchema=@{type="object";properties=@{}}},
+                                @{name="simple_print";description="Return supplied text";inputSchema=@{type="object";properties=@{text=@{type="string"}};required=@("text")}}
+                            )}}
+                            elseif($rpc.method -eq "tools/call") {
+                                switch([string]$rpc.params.name) {
+                                    "simple_time" {$out=(Get-Date).ToString("F")}
+                                    "simple_files" {$out=(Get-ChildItem -Force -ErrorAction SilentlyContinue|Select-Object Mode,Length,Name|Format-Table -AutoSize|Out-String)}
+                                    "simple_drives" {$out=(Get-PSDrive -PSProvider FileSystem|Select-Object Name,Root,Used,Free|Format-Table -AutoSize|Out-String)}
+                                    "simple_print" {$out=[string]$rpc.params.arguments.text}
+                                    default {throw "Unknown SIMPLE tool"}
+                                }
+                                $result=@{content=@(@{type="text";text=[string]$out});isError=$false}
+                            } elseif($rpc.method -like "notifications/*") {$ctx.Response.StatusCode=202;$ctx.Response.Close();continue}
+                            if($null -ne $rpc.id) {$json=@{jsonrpc="2.0";id=$rpc.id;result=$result}|ConvertTo-Json -Depth 10 -Compress;$bytes=[Text.Encoding]::UTF8.GetBytes($json);$ctx.Response.ContentType="application/json";$ctx.Response.ContentLength64=$bytes.Length;$ctx.Response.OutputStream.Write($bytes,0,$bytes.Length)}
+                            else {$ctx.Response.StatusCode=202}
+                            $ctx.Response.Close()
+                        } catch {$ctx.Response.StatusCode=500;$ctx.Response.Close()}
+                    }
+                } finally {$listener.Stop();$listener.Close()}
+            }
+            Start-Sleep -Milliseconds 300
+            if($global:SimpleMcpJob.State -eq "Running"){Write-Host "SIMPLE MCP started at http://127.0.0.1:8765/"}else{Write-Host "SIMPLE MCP failed to start." -ForegroundColor Red}
+        } elseif($action -eq "stop") {
+            if($global:SimpleMcpJob){Stop-Job $global:SimpleMcpJob -ErrorAction SilentlyContinue;Remove-Job $global:SimpleMcpJob -Force -ErrorAction SilentlyContinue;$global:SimpleMcpJob=$null};Write-Host "SIMPLE MCP stopped."
+        } elseif($action -eq "status") {
+            if($global:SimpleMcpJob -and $global:SimpleMcpJob.State -eq "Running"){Write-Host "SIMPLE MCP running at http://127.0.0.1:8765/"}else{Write-Host "SIMPLE MCP stopped."}
+        } else {Write-Host "MCP tools: simple_time, simple_files, simple_drives, simple_print"}
         return
     }
     if ($english -match '(?i)^timeline 100$') { simple update timeline; return }
@@ -230,7 +360,7 @@ reset();requestAnimationFrame(frame);
     }
     if ($english -match '^(?i)(help|show commands)$') {
         Write-Host ''
-        Write-Host '================ SIMPLE COMMANDS 3.7.3 ================' -ForegroundColor Cyan
+        Write-Host '================ SIMPLE COMMANDS 3.7.4 ================' -ForegroundColor Cyan
         Write-Host 'BASIC'
         Write-Host 'simple print [text] | simple say [text] | simple clear screen'
         Write-Host 'FILES'
