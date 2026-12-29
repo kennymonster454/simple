@@ -248,9 +248,12 @@ reset();requestAnimationFrame(frame);
     if ($english -match '^(?i)browser restore (on|off)$') {
         if (!(Test-Path -LiteralPath $simpleDataFolder)) { New-Item -ItemType Directory -Path $simpleDataFolder -Force | Out-Null }
         $enabled = $matches[1].ToLowerInvariant() -eq "on"
-        $lastUrl = $null
-        if (Test-Path -LiteralPath $browserSessionPath) { try { $lastUrl = (Get-Content -LiteralPath $browserSessionPath -Raw | ConvertFrom-Json).lastUrl } catch {} }
-        [ordered]@{ restore = $enabled; lastUrl = $lastUrl; updated = (Get-Date).ToString("o") } | ConvertTo-Json | Set-Content -LiteralPath $browserSessionPath -Encoding UTF8
+        $savedSession = $null
+        if (Test-Path -LiteralPath $browserSessionPath) { try { $savedSession = Get-Content -LiteralPath $browserSessionPath -Raw | ConvertFrom-Json } catch {} }
+        $lastUrl = if ($savedSession) { $savedSession.lastUrl } else { $null }
+        $scrollX = if ($savedSession) { $savedSession.scrollX } else { 0 }
+        $scrollY = if ($savedSession) { $savedSession.scrollY } else { 0 }
+        [ordered]@{ restore = $enabled; lastUrl = $lastUrl; scrollX = $scrollX; scrollY = $scrollY; updated = (Get-Date).ToString("o") } | ConvertTo-Json | Set-Content -LiteralPath $browserSessionPath -Encoding UTF8
         Write-Host ("Simple browser restore is " + $(if ($enabled) { "ON" } else { "OFF" }))
         return
     }
@@ -280,9 +283,12 @@ reset();requestAnimationFrame(frame);
         $uri=$null
         if (![Uri]::TryCreate($target,[UriKind]::Absolute,[ref]$uri) -or $uri.Scheme -notin @("http","https","file")) {Write-Host "Invalid browser address or local HTML path.";return}
         if (!(Test-Path -LiteralPath $simpleDataFolder)) {New-Item -ItemType Directory -Path $simpleDataFolder -Force | Out-Null}
-        $restore=$false
-        if (Test-Path -LiteralPath $browserSessionPath) {try {$restore=[bool](Get-Content -LiteralPath $browserSessionPath -Raw | ConvertFrom-Json).restore} catch {}}
-        [ordered]@{restore=$restore;lastUrl=$uri.AbsoluteUri;scrollX=0;scrollY=0;updated=(Get-Date).ToString("o")} | ConvertTo-Json | Set-Content -LiteralPath $browserSessionPath -Encoding UTF8
+        $oldSession=$null
+        if (Test-Path -LiteralPath $browserSessionPath) {try {$oldSession=Get-Content -LiteralPath $browserSessionPath -Raw | ConvertFrom-Json} catch {}}
+        $restore=if($oldSession){[bool]$oldSession.restore}else{$false}
+        $scrollX=0;$scrollY=0
+        if($restore -and $oldSession -and $oldSession.lastUrl -eq $uri.AbsoluteUri){$scrollX=$oldSession.scrollX;$scrollY=$oldSession.scrollY}
+        [ordered]@{restore=$restore;lastUrl=$uri.AbsoluteUri;scrollX=$scrollX;scrollY=$scrollY;updated=(Get-Date).ToString("o")} | ConvertTo-Json | Set-Content -LiteralPath $browserSessionPath -Encoding UTF8
         try {Start-SimpleBrowserWindow -StartUrl $uri.AbsoluteUri -SessionPath $browserSessionPath} catch {Write-Host "Could not open SIMPLE Browser: $($_.Exception.Message)" -ForegroundColor Red}
         return
     }
@@ -383,6 +389,7 @@ reset();requestAnimationFrame(frame);
         Write-Host 'simple offline | simple online | simple update | simple update timeline'
         Write-Host 'simple version | simple open browser [URL or search]'
         Write-Host 'simple browser restore on/off | simple browser session status'
+        Write-Host 'simple os | simple mcp start/stop/status/tools'
         Write-Host 'simple forget last tab | simple create html page [title] with [text]'
         Write-Host 'SCRIPTS'
         Write-Host 'simple run [path to .smp file]'
