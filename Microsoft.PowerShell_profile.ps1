@@ -1,6 +1,6 @@
 # SIMPLE LANGUAGE
 # SIMPLE COMMAND SYSTEM - CREATED BY KENNY
-# VERSION 3.7.5
+# VERSION 3.7.6
 # Windows equivalents of Android Simple's built-in UI features.
 function Start-SimpleBrowserWindow {
     param([string]$StartUrl,[string]$SessionPath)
@@ -302,7 +302,7 @@ reset();requestAnimationFrame(frame);
         $scrollX=0;$scrollY=0
         if($restore -and $oldSession -and $oldSession.lastUrl -eq $uri.AbsoluteUri){$scrollX=$oldSession.scrollX;$scrollY=$oldSession.scrollY}
         [ordered]@{restore=$restore;lastUrl=$uri.AbsoluteUri;scrollX=$scrollX;scrollY=$scrollY;updated=(Get-Date).ToString("o")} | ConvertTo-Json | Set-Content -LiteralPath $browserSessionPath -Encoding UTF8
-        try {Start-SimpleBrowserWindow -StartUrl $uri.AbsoluteUri -SessionPath $browserSessionPath} catch {Write-Host "Could not open SIMPLE Browser: $($_.Exception.Message)" -ForegroundColor Red}
+        try {Start-SimpleBrowserWindow -StartUrl $uri.AbsoluteUri -SessionPath $browserSessionPath} catch {Write-Host "Could not open SIMPLE Browser: $($_.Exception.Message)" -ForegroundColor Red; Write-Host ($_.InvocationInfo.PositionMessage) -ForegroundColor DarkYellow; Write-Host ($_.ScriptStackTrace) -ForegroundColor DarkGray}
         return
     }
     if ($english -match '^(?i)(simple )?(os|os start)$') {
@@ -324,7 +324,7 @@ reset();requestAnimationFrame(frame);
                         try {
                             $reader=New-Object System.IO.StreamReader($ctx.Request.InputStream,$ctx.Request.ContentEncoding);$raw=$reader.ReadToEnd();$reader.Dispose()
                             $rpc=$null;if($raw){$rpc=$raw|ConvertFrom-Json};$result=$null
-                            if($rpc.method -eq "initialize") {$result=@{protocolVersion="2024-11-05";capabilities=@{tools=@{}};serverInfo=@{name="SIMPLE Windows";version="3.7.5"}}}
+                            if($rpc.method -eq "initialize") {$result=@{protocolVersion="2024-11-05";capabilities=@{tools=@{}};serverInfo=@{name="SIMPLE Windows";version="3.7.6"}}}
                             elseif($rpc.method -eq "ping") {$result=@{}}
                             elseif($rpc.method -eq "tools/list") {$result=@{tools=@(
                                 @{name="simple_time";description="Get local time";inputSchema=@{type="object";properties=@{}}},
@@ -380,7 +380,7 @@ reset();requestAnimationFrame(frame);
     }
     if ($english -match '^(?i)(help|show commands)$') {
         Write-Host ''
-        Write-Host '================ SIMPLE COMMANDS 3.7.5 ================' -ForegroundColor Cyan
+        Write-Host '================ SIMPLE COMMANDS 3.7.6 ================' -ForegroundColor Cyan
         Write-Host 'BASIC'
         Write-Host 'simple print [text] | simple say [text] | simple clear screen'
         Write-Host 'FILES'
