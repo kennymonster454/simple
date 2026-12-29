@@ -1,6 +1,6 @@
 # SIMPLE LANGUAGE
 # SIMPLE COMMAND SYSTEM - CREATED BY KENNY
-# VERSION 3.7.7
+# VERSION 3.7.8
 # Windows equivalents of Android Simple's built-in UI features.
 function Start-SimpleBrowserWindow {
     param([string]$StartUrl,[string]$SessionPath)
@@ -920,11 +920,17 @@ reset();requestAnimationFrame(frame);
                 # Reload the profile in this function scope, then promote the new
                 # SIMPLE function into global scope so it survives this call.
                 . $profilePath
-                # Promote every SIMPLE function reloaded from the profile into global scope.
-                # This prevents older helper functions from remaining active after simple update.
+                # Rebuild the latest function definitions directly from the verified download.
+                # Dot-sourcing inside this function can otherwise leave older helper functions active.
+                $profileAstTokens = $null
+                $profileAstErrors = $null
+                $profileAst = [System.Management.Automation.Language.Parser]::ParseInput($newCode, [ref]$profileAstTokens, [ref]$profileAstErrors)
+                if ($profileAstErrors.Count -gt 0) { throw "The updated profile could not be parsed while reloading." }
                 foreach ($functionName in @("simple","Start-SimpleBrowserWindow","Show-SimpleDesktop")) {
-                    $reloadedFunction = Get-Item -Path ("Function:\" + $functionName) -ErrorAction Stop
-                    Set-Item -Path ("Function:\global:" + $functionName) -Value $reloadedFunction.ScriptBlock -ErrorAction Stop
+                    $functionAst = $profileAst.FindAll({ param($node) $node -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -eq $functionName }, $true) | Select-Object -First 1
+                    if (!$functionAst) { throw "Updated function not found: $functionName" }
+                    $functionBlock = [scriptblock]::Create($functionAst.Extent.Text)
+                    Set-Item -Path ("Function:\global:" + $functionName) -Value $functionBlock -ErrorAction Stop
                 }
             }
             catch {
