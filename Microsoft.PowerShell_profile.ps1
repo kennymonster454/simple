@@ -920,8 +920,12 @@ reset();requestAnimationFrame(frame);
                 # Reload the profile in this function scope, then promote the new
                 # SIMPLE function into global scope so it survives this call.
                 . $profilePath
-                $reloadedSimple = Get-Item -Path Function:\simple -ErrorAction Stop
-                Set-Item -Path Function:\global:simple -Value $reloadedSimple.ScriptBlock -ErrorAction Stop
+                # Promote every SIMPLE function reloaded from the profile into global scope.
+                # This prevents older helper functions from remaining active after simple update.
+                foreach ($functionName in @("simple","Start-SimpleBrowserWindow","Show-SimpleDesktop")) {
+                    $reloadedFunction = Get-Item -Path ("Function:\" + $functionName) -ErrorAction Stop
+                    Set-Item -Path ("Function:\global:" + $functionName) -Value $reloadedFunction.ScriptBlock -ErrorAction Stop
+                }
             }
             catch {
                 Write-Host "Update failed: $($_.Exception.Message)" -ForegroundColor Red
