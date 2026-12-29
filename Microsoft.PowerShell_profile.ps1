@@ -292,7 +292,11 @@ reset();requestAnimationFrame(frame);
         try {Start-SimpleBrowserWindow -StartUrl $uri.AbsoluteUri -SessionPath $browserSessionPath} catch {Write-Host "Could not open SIMPLE Browser: $($_.Exception.Message)" -ForegroundColor Red}
         return
     }
-    if ($english -match '^(?i)(simple )?(os|os start)
+    if ($english -match '^(?i)(simple )?(os|os start)$') {
+        try { Show-SimpleDesktop }
+        catch { Write-Host ("Could not open SIMPLE OS: " + $_.Exception.Message) -ForegroundColor Red }
+        return
+    }
     if ($english -match '^(?i)mcp (start|stop|status|tools)$') {
         $action=$matches[1].ToLowerInvariant()
         if ($action -eq "start") {
