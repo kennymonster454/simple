@@ -229,46 +229,46 @@ reset();requestAnimationFrame(frame);
         return
     }
     if ($english -match '^(?i)(help|show commands)$') {
-        Write-Host ""
-        Write-Host "╔══════════════════════════════════════════════════════════════════════╗" -ForegroundColor Cyan
-        Write-Host "║                         SIMPLE COMMANDS 3.7.3                        ║" -ForegroundColor Cyan
-        Write-Host "╠══════════════════════════════════════════════════════════════════════╣" -ForegroundColor Cyan
-        Write-Host "║  BASIC                                                                 ║"
-        Write-Host "║  simple print <text>                                                   ║"
-        Write-Host "║  simple say <text>   |   simple clear screen   |   simple what time is it"
-        Write-Host "╠══════════════════════════════════════════════════════════════════════╣" -ForegroundColor Cyan
-        Write-Host "║  FILES                                                                 ║"
-        Write-Host "║  simple show my files   |   simple show my folders   |   simple show my drives"
-        Write-Host "║  simple show files in <drive>:   |   simple show folders in <drive>:"
-        Write-Host "║  simple find a file called <name> in <drive>:"
-        Write-Host "║  simple create a folder called <name> in <drive>:"
-        Write-Host "║  simple open <drive>:   |   simple go to <drive>:"
-        Write-Host "║  simple open in simple <text.txt>"
-        Write-Host "║  simple make a game where <description>"
-        Write-Host "║  simple make a 2.5d game where <description>"
-        Write-Host "╠══════════════════════════════════════════════════════════════════════╣" -ForegroundColor Cyan
-        Write-Host "║  SYSTEM                                                                ║"
-        Write-Host "║  simple show running programs   |   simple show my computer info"
-        Write-Host "║  simple show wifi status   |   simple open notepad   |   simple open calculator"
-        Write-Host "╠══════════════════════════════════════════════════════════════════════╣" -ForegroundColor Cyan
-        Write-Host "║  VECTOR & WINDOWS                                                      ║"
-        Write-Host "║  simple vector ip <address>"
-        Write-Host "║  simple open window <HTML file path>"
-        Write-Host "╠══════════════════════════════════════════════════════════════════════╣" -ForegroundColor Cyan
-        Write-Host "║  LOCALHOST                                                             ║"
-        Write-Host "║  simple localhost start <port>   |   simple localhost stop <port>"
-        Write-Host "║  simple localhost status <port>"
-        Write-Host "╠══════════════════════════════════════════════════════════════════════╣" -ForegroundColor Cyan
-        Write-Host "║  UPDATES                                                               ║"
-        Write-Host "║  simple offline   |   simple online                                    ║"
-        Write-Host "║  simple update   |   simple update localhost <port>   |   simple update timeline"
-        Write-Host "║  simple version   |   simple open browser <URL or search>"
-        Write-Host "║  simple browser restore on/off   |   simple browser session status"
-        Write-Host "║  simple forget last tab   |   simple create html page <title> with <text>"
-        Write-Host "╠══════════════════════════════════════════════════════════════════════╣" -ForegroundColor Cyan
-        Write-Host "║  SCRIPTS                                                               ║"
-        Write-Host "║  simple run <path to .smp file>"
-        Write-Host "╚══════════════════════════════════════════════════════════════════════╝" -ForegroundColor Cyan
+        Write-Host ''
+        Write-Host '╔══════════════════════════════════════════════════════════════════════╗' -ForegroundColor Cyan
+        Write-Host '║                         SIMPLE COMMANDS 3.7.3                        ║' -ForegroundColor Cyan
+        Write-Host '╠══════════════════════════════════════════════════════════════════════╣' -ForegroundColor Cyan
+        Write-Host '║  BASIC                                                                 ║'
+        Write-Host '║  simple print <text>                                                   ║'
+        Write-Host '║  simple say <text>   |   simple clear screen   |   simple what time is it'
+        Write-Host '╠══════════════════════════════════════════════════════════════════════╣' -ForegroundColor Cyan
+        Write-Host '║  FILES                                                                 ║'
+        Write-Host '║  simple show my files   |   simple show my folders   |   simple show my drives'
+        Write-Host '║  simple show files in <drive>:   |   simple show folders in <drive>:'
+        Write-Host '║  simple find a file called <name> in <drive>:'
+        Write-Host '║  simple create a folder called <name> in <drive>:'
+        Write-Host '║  simple open <drive>:   |   simple go to <drive>:'
+        Write-Host '║  simple open in simple <text.txt>'
+        Write-Host '║  simple make a game where <description>'
+        Write-Host '║  simple make a 2.5d game where <description>'
+        Write-Host '╠══════════════════════════════════════════════════════════════════════╣' -ForegroundColor Cyan
+        Write-Host '║  SYSTEM                                                                ║'
+        Write-Host '║  simple show running programs   |   simple show my computer info'
+        Write-Host '║  simple show wifi status   |   simple open notepad   |   simple open calculator'
+        Write-Host '╠══════════════════════════════════════════════════════════════════════╣' -ForegroundColor Cyan
+        Write-Host '║  VECTOR & WINDOWS                                                      ║'
+        Write-Host '║  simple vector ip <address>'
+        Write-Host '║  simple open window <HTML file path>'
+        Write-Host '╠══════════════════════════════════════════════════════════════════════╣' -ForegroundColor Cyan
+        Write-Host '║  LOCALHOST                                                             ║'
+        Write-Host '║  simple localhost start <port>   |   simple localhost stop <port>'
+        Write-Host '║  simple localhost status <port>'
+        Write-Host '╠══════════════════════════════════════════════════════════════════════╣' -ForegroundColor Cyan
+        Write-Host '║  UPDATES                                                               ║'
+        Write-Host '║  simple offline   |   simple online                                    ║'
+        Write-Host '║  simple update   |   simple update localhost <port>   |   simple update timeline'
+        Write-Host '║  simple version   |   simple open browser <URL or search>'
+        Write-Host '║  simple browser restore on/off   |   simple browser session status'
+        Write-Host '║  simple forget last tab   |   simple create html page <title> with <text>'
+        Write-Host '╠══════════════════════════════════════════════════════════════════════╣' -ForegroundColor Cyan
+        Write-Host '║  SCRIPTS                                                               ║'
+        Write-Host '║  simple run <path to .smp file>'
+        Write-Host '╚══════════════════════════════════════════════════════════════════════╝' -ForegroundColor Cyan
         return
     }
     if ($english -match '^(?i)(show my drives|show drives)$') {
@@ -936,6 +936,15 @@ p{margin:7px 0;color:#d5eadd}
                 if ($best -and $bestDistance -le 2) {
                     $answer = Read-Host ("Unknown command '" + $typed + "'. Did you mean '" + $best + "'? (Y/N)")
                     if ($answer -match '^(?i)y(es)?
+                        $correctedArgs = @($best)
+                        if ($SimpleArgs.Count -gt 1) { $correctedArgs += $SimpleArgs[1..($SimpleArgs.Count - 1)] }
+                        simple @correctedArgs
+                        return
+                    }
+                }
+            }
+            Write-Host "Unknown command: $($SimpleArgs[0])"
+        }
     }
 }
 ) {
