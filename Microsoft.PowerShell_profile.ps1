@@ -935,19 +935,7 @@ p{margin:7px 0;color:#d5eadd}
                 }
                 if ($best -and $bestDistance -le 2) {
                     $answer = Read-Host ("Unknown command '" + $typed + "'. Did you mean '" + $best + "'? (Y/N)")
-                    if ($answer -match '^(?i)y(es)?
-                        $correctedArgs = @($best)
-                        if ($SimpleArgs.Count -gt 1) { $correctedArgs += $SimpleArgs[1..($SimpleArgs.Count - 1)] }
-                        simple @correctedArgs
-                        return
-                    }
-                }
-            }
-            Write-Host "Unknown command: $($SimpleArgs[0])"
-        }
-    }
-}
-) {
+                    if ($answer -match '^(?i)y(es)?$') {
                         $correctedArgs = @($best)
                         if ($SimpleArgs.Count -gt 1) { $correctedArgs += $SimpleArgs[1..($SimpleArgs.Count - 1)] }
                         simple @correctedArgs
