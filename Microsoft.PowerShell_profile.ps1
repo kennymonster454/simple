@@ -1,6 +1,6 @@
 # SIMPLE LANGUAGE
 # SIMPLE COMMAND SYSTEM - CREATED BY KENNY
-# VERSION 3.7.6
+# VERSION 3.7.7
 # Windows equivalents of Android Simple's built-in UI features.
 function Start-SimpleBrowserWindow {
     param([string]$StartUrl,[string]$SessionPath)
